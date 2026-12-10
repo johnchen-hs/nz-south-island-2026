@@ -251,28 +251,41 @@
   }
 
   /* ---------- Init & Auth ---------- */
-  async function initApp() {
-    applyTheme(state.themeMode);
-    registerServiceWorker();
-    bindGlobalEvents();
-
-    // Support preview mode if host injects window.__PREVIEW_TRIP_DATA__
-    if (window.__PREVIEW_TRIP_DATA__) {
-      openUnlockedApp(window.__PREVIEW_TRIP_DATA__);
-      return;
-    }
+  async function loadEncryptedPayload() {
+    const notice = document.getElementById('uninitNotice');
+    const unlockBtn = document.getElementById('unlockBtn');
+    const errBox = document.getElementById('lockError');
+    errBox?.classList.add('hidden');
 
     try {
-      const res = await fetch('./trip-data.enc.json', { cache: 'no-store' });
-      if (!res.ok) throw new Error('無法讀取行程加密檔');
+      let res = null;
+      if (navigator.onLine) {
+        try {
+          res = await fetch(`./trip-data.enc.json?t=${Date.now()}`, { cache: 'no-store' });
+        } catch {
+          res = null;
+        }
+      }
+      if (!res || !res.ok) {
+        res = await fetch('./trip-data.enc.json');
+      }
+      if (!res || !res.ok) throw new Error('無法讀取行程加密檔');
       const payload = await res.json();
       state.encryptedPayload = payload;
 
       if (!payload.initialized || !payload.ct) {
-        document.getElementById('uninitNotice').classList.remove('hidden');
-        document.getElementById('unlockBtn').disabled = true;
-        document.getElementById('unlockBtn').style.opacity = '0.5';
-        return;
+        notice?.classList.remove('hidden');
+        if (unlockBtn) {
+          unlockBtn.disabled = true;
+          unlockBtn.style.opacity = '0.5';
+        }
+        return false;
+      }
+
+      notice?.classList.add('hidden');
+      if (unlockBtn) {
+        unlockBtn.disabled = false;
+        unlockBtn.style.opacity = '1';
       }
 
       // Auto-unlock if previously remembered on this device and matches current ciphertext version
@@ -281,17 +294,42 @@
       const payloadSig = `${payload.updatedAt || ''}:${payload.salt || ''}`;
       if (savedTrip && savedHash === payloadSig) {
         openUnlockedApp(savedTrip);
-        return;
+        return true;
       }
+      return true;
     } catch (err) {
       // Fallback to remembered local cache when offline
       const savedTrip = loadJSON(STORAGE_KEYS.rememberedData, null);
       if (savedTrip) {
         openUnlockedApp(savedTrip);
-        return;
+        return true;
       }
-      showLockError('無法載入行程檔案，請確認網路連線或重新整理。');
+      showLockError('無法載入行程檔案，請確認網路連線後再試。');
+      return false;
     }
+  }
+
+  async function initApp() {
+    applyTheme(state.themeMode);
+    registerServiceWorker();
+    bindGlobalEvents();
+
+    document.getElementById('reloadEncBtn')?.addEventListener('click', async () => {
+      const btn = document.getElementById('reloadEncBtn');
+      if (btn) { btn.disabled = true; btn.textContent = '同步中…'; }
+      const ok = await loadEncryptedPayload();
+      if (btn) { btn.disabled = false; btn.textContent = '🔄 重新同步最新行程檔'; }
+      if (ok) showToast('已同步最新加密行程檔，請輸入密碼解鎖！');
+      else showToast('仍未讀到新版，請確認網路後再試一次');
+    });
+
+    // Support preview mode if host injects window.__PREVIEW_TRIP_DATA__
+    if (window.__PREVIEW_TRIP_DATA__) {
+      openUnlockedApp(window.__PREVIEW_TRIP_DATA__);
+      return;
+    }
+
+    await loadEncryptedPayload();
   }
 
   function showLockError(msg) {

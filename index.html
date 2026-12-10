@@ -44,8 +44,11 @@
 
       <div id="lockError" class="lock-error hidden"></div>
       <div id="uninitNotice" class="alert-box alert-info hidden" style="margin-top: 14px; text-align: left;">
-        <strong>尚未放入加密行程檔</strong><br />
-        目前的 <code>trip-data.enc.json</code> 為空白佔位檔（保護隱私，不含任何個人資料）。請使用您的離線加密工具輸入自訂密碼產生密文後，覆蓋 GitHub 專案中的 <code>trip-data.enc.json</code> 即可啟用！
+        <strong>尚未讀到最新加密行程檔</strong><br />
+        如果你剛剛才更新 GitHub 上的 <code>trip-data.enc.json</code>，可能是 iPhone 暫存到舊版檔案。請點下方按鈕重新同步最新版本：
+        <div style="margin-top: 10px;">
+          <button type="button" class="btn btn-secondary btn-sm" id="reloadEncBtn" style="width:100%;">🔄 重新同步最新行程檔</button>
+        </div>
       </div>
 
       <div class="lock-status-pill" id="offlineBadge">
