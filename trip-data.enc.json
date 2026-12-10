@@ -1,0 +1,5 @@
+{
+  "initialized": false,
+  "version": 1,
+  "note": "此為空白佔位檔，不含任何個人行程資料。請使用本機加密工具輸入您自訂的密碼，產生加密後的 trip-data.enc.json 覆蓋本檔案。"
+}

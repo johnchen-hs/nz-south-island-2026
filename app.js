@@ -1,0 +1,1585 @@
+/* ==========================================================================
+   NZ South Island 16-Day Road Trip PWA — Core Logic
+   Zero external dependencies · Web Crypto AES-256-GCM · Offline-first
+   ========================================================================== */
+
+(() => {
+  'use strict';
+
+  const STORAGE_KEYS = {
+    theme: 'nz2026_theme_mode',
+    mapApp: 'nz2026_map_app',
+    rememberedData: 'nz2026_cached_trip_v1',
+    rememberedHash: 'nz2026_cached_hash_v1',
+    checks: 'nz2026_checks_v1',
+    customItems: 'nz2026_custom_items_v1',
+    dayNotes: 'nz2026_day_notes_v1',
+    lockboxNotes: 'nz2026_lockbox_notes_v1',
+    quickMemo: 'nz2026_quick_memo_v1',
+    fxRate: 'nz2026_fx_rate_v1',
+    expenses: 'nz2026_expenses_v1',
+    weatherCache: 'nz2026_weather_cache_v1'
+  };
+
+  const state = {
+    trip: null,
+    encryptedPayload: null,
+    activeTab: 'itinerary',
+    activeDayIndex: 0,
+    showRouteMap: false,
+    bookingSubtab: 'stays',
+    foodFilter: '全部',
+    checklistSubtab: 'pretrip',
+    themeMode: localStorage.getItem(STORAGE_KEYS.theme) || 'auto',
+    mapApp: localStorage.getItem(STORAGE_KEYS.mapApp) || 'google',
+    checks: loadJSON(STORAGE_KEYS.checks, {}),
+    customItems: loadJSON(STORAGE_KEYS.customItems, {}),
+    dayNotes: loadJSON(STORAGE_KEYS.dayNotes, {}),
+    lockboxNotes: loadJSON(STORAGE_KEYS.lockboxNotes, {}),
+    quickMemo: loadJSON(STORAGE_KEYS.quickMemo, {
+      plate: '',
+      fuelType: '91 無鉛汽油（取車確認）',
+      insurance: '',
+      other: ''
+    }),
+    fx: {
+      nzd: '100',
+      rate: parseFloat(localStorage.getItem(STORAGE_KEYS.fxRate)) || 17.9,
+      holiday15: false,
+      card2: false
+    },
+    expenses: loadJSON(STORAGE_KEYS.expenses, []),
+    weatherCache: loadJSON(STORAGE_KEYS.weatherCache, {}),
+    weatherLoading: false
+  };
+
+  /* ---------- Utilities ---------- */
+  function loadJSON(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch {
+      return fallback;
+    }
+  }
+
+  function saveJSON(key, val) {
+    try {
+      localStorage.setItem(key, JSON.stringify(val));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+
+  function esc(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function bytesToBase64(bytes) {
+    let bin = '';
+    const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) {
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    }
+    return btoa(bin);
+  }
+
+  function base64ToBytes(b64) {
+    const bin = atob(b64);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2100);
+  }
+
+  async function copyText(text, label) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+      showToast(`已複製 ${label || text}`);
+    } catch {
+      showToast('複製失敗，請手動選取');
+    }
+  }
+
+  function buildMapUrl(query) {
+    const q = encodeURIComponent(query);
+    if (state.mapApp === 'apple') {
+      return `https://maps.apple.com/?q=${q}`;
+    }
+    return `https://www.google.com/maps/search/?api=1&query=${q}`;
+  }
+
+  /* ---------- Web Crypto Vault (PBKDF2 + AES-256-GCM) ---------- */
+  const CryptoVault = {
+    async deriveKey(password, saltBytes, iterations) {
+      const enc = new TextEncoder();
+      const baseKey = await crypto.subtle.importKey(
+        'raw',
+        enc.encode(password),
+        'PBKDF2',
+        false,
+        ['deriveKey']
+      );
+      return crypto.subtle.deriveKey(
+        {
+          name: 'PBKDF2',
+          salt: saltBytes,
+          iterations: iterations || 250000,
+          hash: 'SHA-256'
+        },
+        baseKey,
+        { name: 'AES-GCM', length: 256 },
+        false,
+        ['encrypt', 'decrypt']
+      );
+    },
+
+    async encryptObject(obj, password) {
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const iterations = 250000;
+      const key = await this.deriveKey(password, salt, iterations);
+      const plaintext = new TextEncoder().encode(JSON.stringify(obj));
+      const cipherBuf = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plaintext);
+      return {
+        initialized: true,
+        version: 1,
+        alg: 'AES-GCM',
+        kdf: 'PBKDF2',
+        hash: 'SHA-256',
+        iterations,
+        salt: bytesToBase64(salt),
+        iv: bytesToBase64(iv),
+        ct: bytesToBase64(new Uint8Array(cipherBuf)),
+        updatedAt: new Date().toISOString()
+      };
+    },
+
+    async decryptObject(payload, password) {
+      const salt = base64ToBytes(payload.salt);
+      const iv = base64ToBytes(payload.iv);
+      const ct = base64ToBytes(payload.ct);
+      const key = await this.deriveKey(password, salt, payload.iterations || 250000);
+      const plainBuf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ct);
+      return JSON.parse(new TextDecoder().decode(plainBuf));
+    }
+  };
+
+  /* ---------- Theme Management (Auto / Lake Light / Dark Sky) ---------- */
+  const mediaDark = window.matchMedia('(prefers-color-scheme: dark)');
+
+  function applyTheme(mode) {
+    state.themeMode = mode;
+    localStorage.setItem(STORAGE_KEYS.theme, mode);
+    const resolved = mode === 'auto' ? (mediaDark.matches ? 'dark' : 'light') : mode;
+    document.documentElement.setAttribute('data-resolved-theme', resolved);
+
+    const metaTheme = document.getElementById('metaThemeColor');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', resolved === 'dark' ? '#0B141A' : '#F3F7F6');
+    }
+
+    const labelMap = { auto: '自動', light: '湖泊淺', dark: '暗空深' };
+    const quickLabel = document.getElementById('quickThemeLabel');
+    if (quickLabel) quickLabel.textContent = labelMap[mode] || '自動';
+  }
+
+  mediaDark.addEventListener('change', () => {
+    if (state.themeMode === 'auto') applyTheme('auto');
+  });
+
+  function cycleTheme() {
+    const order = ['auto', 'light', 'dark'];
+    const next = order[(order.indexOf(state.themeMode) + 1) % order.length];
+    applyTheme(next);
+    const toastNames = { auto: '主題：跟隨 iPhone 系統', light: '主題：紐西蘭湖泊淺色', dark: '主題：暗空保護區深色' };
+    showToast(toastNames[next]);
+    if (state.activeTab === 'tools') renderMain();
+  }
+
+  /* ---------- Trip Date Helpers ---------- */
+  function getTodayISO() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
+  function detectDefaultDayIndex(days) {
+    const today = getTodayISO();
+    const idx = days.findIndex((d) => d.date === today);
+    return idx >= 0 ? idx : 0;
+  }
+
+  function getCountdownBadge(meta) {
+    const today = new Date(getTodayISO() + 'T00:00:00');
+    const start = new Date(meta.startDate + 'T00:00:00');
+    const end = new Date(meta.endDate + 'T00:00:00');
+    const diffDays = Math.round((start - today) / 86400000);
+    if (diffDays > 0) return `距離出發 ${diffDays} 天`;
+    if (today >= start && today <= end) {
+      const currentDay = Math.round((today - start) / 86400000) + 1;
+      return `旅途進行中 · Day ${currentDay}/16`;
+    }
+    return '16 天精彩回憶';
+  }
+
+  /* ---------- Init & Auth ---------- */
+  async function initApp() {
+    applyTheme(state.themeMode);
+    registerServiceWorker();
+    bindGlobalEvents();
+
+    // Support preview mode if host injects window.__PREVIEW_TRIP_DATA__
+    if (window.__PREVIEW_TRIP_DATA__) {
+      openUnlockedApp(window.__PREVIEW_TRIP_DATA__);
+      return;
+    }
+
+    try {
+      const res = await fetch('./trip-data.enc.json', { cache: 'no-store' });
+      if (!res.ok) throw new Error('無法讀取行程加密檔');
+      const payload = await res.json();
+      state.encryptedPayload = payload;
+
+      if (!payload.initialized || !payload.ct) {
+        document.getElementById('uninitNotice').classList.remove('hidden');
+        document.getElementById('unlockBtn').disabled = true;
+        document.getElementById('unlockBtn').style.opacity = '0.5';
+        return;
+      }
+
+      // Auto-unlock if previously remembered on this device and matches current ciphertext version
+      const savedHash = localStorage.getItem(STORAGE_KEYS.rememberedHash);
+      const savedTrip = loadJSON(STORAGE_KEYS.rememberedData, null);
+      const payloadSig = `${payload.updatedAt || ''}:${payload.salt || ''}`;
+      if (savedTrip && savedHash === payloadSig) {
+        openUnlockedApp(savedTrip);
+        return;
+      }
+    } catch (err) {
+      // Fallback to remembered local cache when offline
+      const savedTrip = loadJSON(STORAGE_KEYS.rememberedData, null);
+      if (savedTrip) {
+        openUnlockedApp(savedTrip);
+        return;
+      }
+      showLockError('無法載入行程檔案，請確認網路連線或重新整理。');
+    }
+  }
+
+  function showLockError(msg) {
+    const el = document.getElementById('lockError');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.remove('hidden');
+  }
+
+  /* ---------- Weather Service (Open-Meteo + Offline Cache) ---------- */
+  const WeatherService = {
+    decodeWmo(code) {
+      if (code === 0) return { icon: '☀️', label: '晴朗' };
+      if (code === 1 || code === 2) return { icon: '⛅', label: '晴時多雲' };
+      if (code === 3) return { icon: '☁️', label: '多雲陰天' };
+      if (code === 45 || code === 48) return { icon: '🌫️', label: '有霧' };
+      if ([51, 53, 55, 56, 57].includes(code)) return { icon: '🌦️', label: '毛毛雨' };
+      if ([61, 63, 65, 66, 67].includes(code)) return { icon: '🌧️', label: '降雨' };
+      if ([71, 73, 75, 77, 85, 86].includes(code)) return { icon: '❄️', label: '高海拔降雪' };
+      if ([80, 81, 82].includes(code)) return { icon: '🌦️', label: '局部陣雨' };
+      if ([95, 96, 99].includes(code)) return { icon: '⛈️', label: '雷雨' };
+      return { icon: '🌤️', label: '多雲時晴' };
+    },
+
+    getForDay(dayObj) {
+      const w = dayObj.weather;
+      if (!w) return null;
+      const locCache = state.weatherCache[w.locId];
+      if (!locCache || !locCache.dailyByDate) return null;
+      // Day 1 is overnight flight to Christchurch; show Day 2 landing weather if available
+      const lookupDate = dayObj.day === 1 ? '2026-12-20' : dayObj.date;
+      const rec = locCache.dailyByDate[lookupDate];
+      if (!rec) return null;
+      return { ...rec, fetchedAt: locCache.fetchedAt };
+    },
+
+    formatUpdatedTime(iso) {
+      if (!iso) return '';
+      try {
+        const dt = new Date(iso);
+        const mm = String(dt.getMonth() + 1).padStart(2, '0');
+        const dd = String(dt.getDate()).padStart(2, '0');
+        const hh = String(dt.getHours()).padStart(2, '0');
+        const mi = String(dt.getMinutes()).padStart(2, '0');
+        return `${mm}/${dd} ${hh}:${mi} 更新`;
+      } catch {
+        return '';
+      }
+    },
+
+    async prefetchAll(days, force = false) {
+      if (!navigator.onLine) {
+        if (force) showToast('目前離線，顯示已快取預報／氣候參考');
+        return;
+      }
+      const uniqueLocs = new Map();
+      days.forEach((d) => {
+        if (d.weather && !uniqueLocs.has(d.weather.locId)) {
+          uniqueLocs.set(d.weather.locId, d.weather);
+        }
+      });
+
+      const now = Date.now();
+      const staleMs = 3 * 60 * 60 * 1000; // 3 hours
+      const toFetch = [];
+      uniqueLocs.forEach((loc, locId) => {
+        const existing = state.weatherCache[locId];
+        if (force || !existing || !existing.fetchedAt || (now - new Date(existing.fetchedAt).getTime()) > staleMs) {
+          toFetch.push(loc);
+        }
+      });
+
+      if (!toFetch.length) {
+        if (force) showToast('預報已是最新');
+        return;
+      }
+
+      state.weatherLoading = true;
+      if (force && state.activeTab === 'itinerary') renderMain();
+
+      let updatedAny = false;
+      await Promise.allSettled(
+        toFetch.map(async (loc) => {
+          const url = `https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,uv_index_max,sunrise,sunset&timezone=Pacific%2FAuckland&forecast_days=16`;
+          const res = await fetch(url);
+          if (!res.ok) return;
+          const json = await res.json();
+          if (!json.daily || !json.daily.time) return;
+          const dailyByDate = {};
+          json.daily.time.forEach((dateStr, i) => {
+            const sr = (json.daily.sunrise?.[i] || '').slice(11, 16);
+            const ss = (json.daily.sunset?.[i] || '').slice(11, 16);
+            dailyByDate[dateStr] = {
+              code: json.daily.weather_code?.[i],
+              tMax: Math.round(json.daily.temperature_2m_max?.[i]),
+              tMin: Math.round(json.daily.temperature_2m_min?.[i]),
+              rainProb: json.daily.precipitation_probability_max?.[i] ?? 0,
+              windMax: Math.round(json.daily.wind_speed_10m_max?.[i] ?? 0),
+              uvMax: Math.round((json.daily.uv_index_max?.[i] ?? 0) * 10) / 10,
+              sunrise: sr,
+              sunset: ss
+            };
+          });
+          state.weatherCache[loc.locId] = {
+            fetchedAt: new Date().toISOString(),
+            dailyByDate
+          };
+          updatedAny = true;
+        })
+      );
+
+      state.weatherLoading = false;
+      if (updatedAny) {
+        saveJSON(STORAGE_KEYS.weatherCache, state.weatherCache);
+        if (force) showToast('已更新南島最新天氣預報（已存離線快取）');
+      } else if (force) {
+        showToast('暫時無法連線氣象服務，顯示氣候參考');
+      }
+      if (state.activeTab === 'itinerary') renderMain();
+    }
+  };
+
+  function openUnlockedApp(tripData) {
+    state.trip = tripData;
+    state.activeDayIndex = detectDefaultDayIndex(tripData.days);
+    document.getElementById('lockScreen').classList.add('hidden');
+    document.getElementById('appShell').classList.remove('hidden');
+    const headerStatus = document.getElementById('headerStatus');
+    if (headerStatus) {
+      headerStatus.textContent = `${tripData.meta.dateRange.split(' ')[0]} – 01/03 · ${navigator.onLine ? '已就緒' : '離線模式'}`;
+    }
+    renderMain();
+    WeatherService.prefetchAll(tripData.days, false);
+  }
+
+  function lockApp() {
+    localStorage.removeItem(STORAGE_KEYS.rememberedData);
+    localStorage.removeItem(STORAGE_KEYS.rememberedHash);
+    state.trip = null;
+    document.getElementById('appShell').classList.add('hidden');
+    document.getElementById('lockScreen').classList.remove('hidden');
+    const pwdInput = document.getElementById('passwordInput');
+    if (pwdInput) pwdInput.value = '';
+    showToast('已鎖定並清除本機自動登入');
+  }
+
+  function registerServiceWorker() {
+    const badgeText = document.getElementById('offlineText');
+    if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+      navigator.serviceWorker
+        .register('./sw.js')
+        .then(() => {
+          if (badgeText) badgeText.textContent = navigator.onLine ? '離線快取已啟用（沒訊號也能開）' : '離線模式運作中';
+        })
+        .catch(() => {
+          if (badgeText) badgeText.textContent = '本機預覽模式';
+        });
+    } else if (badgeText) {
+      badgeText.textContent = navigator.onLine ? '連線中' : '離線模式';
+    }
+  }
+
+  function bindGlobalEvents() {
+    const unlockForm = document.getElementById('unlockForm');
+    if (unlockForm) {
+      unlockForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const pwd = document.getElementById('passwordInput').value;
+        const remember = document.getElementById('rememberDevice').checked;
+        const errBox = document.getElementById('lockError');
+        errBox.classList.add('hidden');
+
+        if (!state.encryptedPayload || !state.encryptedPayload.ct) {
+          showLockError('尚未匯入加密行程檔 trip-data.enc.json。');
+          return;
+        }
+        const btn = document.getElementById('unlockBtn');
+        btn.disabled = true;
+        btn.textContent = '解密中…';
+        try {
+          const trip = await CryptoVault.decryptObject(state.encryptedPayload, pwd);
+          if (remember) {
+            saveJSON(STORAGE_KEYS.rememberedData, trip);
+            localStorage.setItem(
+              STORAGE_KEYS.rememberedHash,
+              `${state.encryptedPayload.updatedAt || ''}:${state.encryptedPayload.salt || ''}`
+            );
+          }
+          openUnlockedApp(trip);
+        } catch {
+          showLockError('密碼錯誤，請確認大小寫與字元後重試。');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = '解鎖行程手冊';
+        }
+      });
+    }
+
+    document.getElementById('quickThemeBtn')?.addEventListener('click', cycleTheme);
+    document.getElementById('quickLockBtn')?.addEventListener('click', () => {
+      if (window.__PREVIEW_TRIP_DATA__) {
+        showToast('預覽模式不需上鎖，正式部署版可一鍵上鎖');
+        return;
+      }
+      lockApp();
+    });
+
+    document.querySelectorAll('.nav-item').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tab = btn.dataset.tab;
+        if (!tab) return;
+        state.activeTab = tab;
+        document.querySelectorAll('.nav-item').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+        renderMain();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    });
+
+    const backdrop = document.getElementById('modalBackdrop');
+    if (backdrop) {
+      backdrop.addEventListener('click', (e) => {
+        if (e.target === backdrop) closeModal();
+      });
+    }
+  }
+
+  function openModal(html) {
+    const backdrop = document.getElementById('modalBackdrop');
+    const card = document.getElementById('modalCard');
+    card.innerHTML = html;
+    backdrop.classList.remove('hidden');
+  }
+
+  function closeModal() {
+    document.getElementById('modalBackdrop')?.classList.add('hidden');
+  }
+
+  /* ---------- Main Renderer ---------- */
+  function renderMain() {
+    const root = document.getElementById('mainContent');
+    if (!root || !state.trip) return;
+
+    if (state.activeTab === 'itinerary') renderItinerary(root);
+    else if (state.activeTab === 'bookings') renderBookings(root);
+    else if (state.activeTab === 'food') renderFood(root);
+    else if (state.activeTab === 'checklist') renderChecklist(root);
+    else if (state.activeTab === 'tools') renderTools(root);
+
+    root.querySelectorAll('.seg-scroll').forEach((el) => enableHorizontalDragAndWheel(el));
+  }
+
+  /* ---------- TAB 1: ITINERARY ---------- */
+  function renderRouteMapSvg() {
+    const stops = state.trip.routeStops;
+    const currentDay = state.activeDayIndex;
+    return `
+      <div class="map-card">
+        <div class="card-header" style="margin-bottom:8px;">
+          <div>
+            <h3 class="card-title" style="font-size:15px;">南島順時針自駕路線圖</h3>
+            <p class="card-subtitle">點擊任意城鎮直接跳至該段行程</p>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="closeMapBtn">收合</button>
+        </div>
+        <svg class="map-svg" viewBox="0 0 360 330" aria-label="紐西蘭南島順時針自駕路線">
+          <!-- Stylized South Island silhouette -->
+          <path d="M270 30 L306 54 L318 92 L294 146 L278 188 L244 236 L192 276 L136 306 L74 300 L42 268 L58 228 L104 186 L154 136 L208 82 Z"
+                fill="var(--map-land)" stroke="var(--map-land-stroke)" stroke-width="2" />
+          <!-- Driving Route Path -->
+          <path d="M286 146 Q266 196 236 232 Q210 212 190 188 Q162 222 124 248 Q98 264 70 276 M70 276 Q104 244 140 218 Q182 194 212 174 Q252 160 286 146"
+                fill="none" stroke="var(--accent)" stroke-width="3" stroke-dasharray="6 4" stroke-linecap="round" />
+          <!-- Milford Sound spur -->
+          <path d="M70 276 L56 238" fill="none" stroke="var(--warm)" stroke-width="2.5" stroke-dasharray="3 3" />
+          <circle cx="56" cy="238" r="4" fill="var(--warm)" />
+          <text x="64" y="236" font-size="9.5" font-weight="700" fill="var(--warm)">米佛峽灣</text>
+          ${stops.slice(0, 7).map((s) => {
+            const isNear = Math.abs(currentDay - s.dayIndex) <= 1;
+            return `
+              <g class="map-stop-btn" data-jump-day="${s.dayIndex}">
+                <circle cx="${s.x}" cy="${s.y}" r="${isNear ? 8 : 6}" fill="var(--accent)" stroke="var(--surface)" stroke-width="2.5" />
+                <text x="${s.x + (s.x > 220 ? -8 : 10)}" y="${s.y + 4}" text-anchor="${s.x > 220 ? 'end' : 'start'}"
+                      font-size="11" font-weight="700" fill="var(--text)">${esc(s.name)}</text>
+              </g>
+            `;
+          }).join('')}
+        </svg>
+        <div class="map-legend">
+          ${stops.map((s) => `
+            <button type="button" class="map-stop-chip ${state.activeDayIndex === s.dayIndex ? 'active' : ''}" data-jump-day="${s.dayIndex}">
+              ${esc(s.name)} · ${esc(s.dates)}
+            </button>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  function renderItinerary(root) {
+    const trip = state.trip;
+    const d = trip.days[state.activeDayIndex];
+    const dayNoteKey = `day_${d.day}`;
+    const noteVal = state.dayNotes[dayNoteKey] || '';
+
+    root.innerHTML = `
+      <section class="trip-hero">
+        <div class="hero-top">
+          <div>
+            <div class="hero-kicker">South Island Road Trip · 2026–2027</div>
+            <h2 class="hero-title">${esc(trip.meta.title)}</h2>
+          </div>
+          <span class="hero-badge">${esc(getCountdownBadge(trip.meta))}</span>
+        </div>
+        <div class="hero-meta-row">
+          <button type="button" class="hero-action" id="jumpTodayBtn">📍 跳到今天</button>
+          <button type="button" class="hero-action" id="toggleMapBtn">🗺️ ${state.showRouteMap ? '隱藏路線圖' : '南島路線圖'}</button>
+        </div>
+      </section>
+
+      ${state.showRouteMap ? renderRouteMapSvg() : ''}
+
+      <div class="day-strip-wrap">
+        <button type="button" class="strip-arrow" id="stripLeftBtn" aria-label="向左滑動日期">‹</button>
+        <div class="day-strip" id="dayStrip">
+          ${trip.days.map((item, idx) => `
+            <button type="button" class="day-pill ${idx === state.activeDayIndex ? 'active' : ''}" data-day-idx="${idx}">
+              <span class="day-pill-num">Day ${item.day}</span>
+              <span class="day-pill-date">${esc(item.shortDate)}</span>
+              <span class="day-pill-city">${esc(item.city.split('（')[0].split(' ')[0])}</span>
+            </button>
+          `).join('')}
+        </div>
+        <button type="button" class="strip-arrow" id="stripRightBtn" aria-label="向右滑動日期">›</button>
+      </div>
+
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <span class="badge badge-accent">Day ${d.day} · ${esc(d.shortDate)} (${esc(d.weekday)}) · ${esc(d.segment)}</span>
+            <h2 class="card-title" style="margin-top:8px;">${esc(d.route)}</h2>
+            <p class="card-subtitle">🚗 ${esc(d.driveTime)} ｜ ${esc(d.distance)}</p>
+          </div>
+        </div>
+        <div class="action-chips" style="margin-top:2px; margin-bottom: 12px;">
+          <a class="chip-btn" href="${buildMapUrl(d.mapQuery)}" target="_blank" rel="noopener">🧭 導航目的地</a>
+          ${state.activeDayIndex > 0 ? `<button type="button" class="chip-btn" id="prevDayBtn">← 前一天</button>` : ''}
+          ${state.activeDayIndex < trip.days.length - 1 ? `<button type="button" class="chip-btn" id="nextDayBtn">下一天 →</button>` : ''}
+        </div>
+
+        ${renderWeatherPanel(d)}
+
+        ${(d.alerts || []).map((a) => `
+          <div class="alert-box alert-${esc(a.type)}">${esc(a.text)}</div>
+        `).join('')}
+
+        <div class="section-label">當日已訂行程與重點</div>
+        <div class="timeline-list">
+          ${d.booked.map((b) => `
+            <div class="timeline-item">
+              <div class="timeline-time">${esc(b.time)}</div>
+              <div class="timeline-body">
+                <h4>${esc(b.title)}</h4>
+                <p>${esc(b.detail)}</p>
+                ${(b.code || b.phone || b.address) ? `
+                  <div class="action-chips">
+                    ${b.code ? `<button type="button" class="chip-btn code-chip" data-copy="${esc(b.code)}">📋 #${esc(b.code)}</button>` : ''}
+                    ${b.phone ? `<a class="chip-btn" href="tel:${esc(b.phone)}">📞 撥號</a>` : ''}
+                    ${b.address ? `<a class="chip-btn" href="${buildMapUrl(b.address)}" target="_blank" rel="noopener">📍 地圖</a>` : ''}
+                  </div>
+                ` : ''}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+
+        <div class="section-label">空檔推薦與順遊建議</div>
+        <ul class="bullet-list">
+          ${d.suggestions.map((s) => `<li>${esc(s)}</li>`).join('')}
+        </ul>
+
+        <div class="section-label">周邊超市與推薦美食</div>
+        <ul class="bullet-list">
+          ${d.foodAndMarkets.map((f) => `<li>${esc(f)}</li>`).join('')}
+        </ul>
+
+        <div class="section-label">Day ${d.day} 隨手筆記（自動存於手機）</div>
+        <textarea class="note-textarea" id="dayNoteInput" placeholder="例如：停車位號碼、臨時想去的咖啡廳、天氣備案…">${esc(noteVal)}</textarea>
+      </article>
+    `;
+
+    // Bind itinerary events
+    const dayStripEl = document.getElementById('dayStrip');
+    const stripLeftBtn = document.getElementById('stripLeftBtn');
+    const stripRightBtn = document.getElementById('stripRightBtn');
+    const syncStripArrows = () => {
+      if (!dayStripEl || !stripLeftBtn || !stripRightBtn) return;
+      stripLeftBtn.disabled = dayStripEl.scrollLeft <= 2;
+      stripRightBtn.disabled = dayStripEl.scrollLeft + dayStripEl.clientWidth >= dayStripEl.scrollWidth - 2;
+    };
+    if (dayStripEl) {
+      enableHorizontalDragAndWheel(dayStripEl, syncStripArrows);
+      stripLeftBtn?.addEventListener('click', () => dayStripEl.scrollBy({ left: -240, behavior: 'smooth' }));
+      stripRightBtn?.addEventListener('click', () => dayStripEl.scrollBy({ left: 240, behavior: 'smooth' }));
+    }
+
+    root.querySelectorAll('[data-day-idx]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (dayStripEl && dayStripEl.dataset.wasDragged === '1') return;
+        state.activeDayIndex = Number(btn.dataset.dayIdx);
+        renderItinerary(root);
+      });
+    });
+
+    root.querySelectorAll('[data-jump-day]').forEach((el) => {
+      el.addEventListener('click', () => {
+        state.activeDayIndex = Number(el.dataset.jumpDay);
+        renderItinerary(root);
+      });
+    });
+
+    document.getElementById('jumpTodayBtn')?.addEventListener('click', () => {
+      const idx = detectDefaultDayIndex(trip.days);
+      state.activeDayIndex = idx;
+      renderItinerary(root);
+      showToast(getTodayISO() < trip.meta.startDate ? '尚未出發，已定位至 Day 1' : `已定位至 Day ${idx + 1}`);
+    });
+
+    document.getElementById('toggleMapBtn')?.addEventListener('click', () => {
+      state.showRouteMap = !state.showRouteMap;
+      renderItinerary(root);
+    });
+
+    document.getElementById('closeMapBtn')?.addEventListener('click', () => {
+      state.showRouteMap = false;
+      renderItinerary(root);
+    });
+
+    document.getElementById('prevDayBtn')?.addEventListener('click', () => {
+      state.activeDayIndex = Math.max(0, state.activeDayIndex - 1);
+      renderItinerary(root);
+    });
+
+    document.getElementById('nextDayBtn')?.addEventListener('click', () => {
+      state.activeDayIndex = Math.min(trip.days.length - 1, state.activeDayIndex + 1);
+      renderItinerary(root);
+    });
+
+    document.getElementById('refreshWeatherBtn')?.addEventListener('click', () => {
+      WeatherService.prefetchAll(trip.days, true);
+    });
+
+    document.getElementById('dayNoteInput')?.addEventListener('input', (e) => {
+      state.dayNotes[dayNoteKey] = e.target.value;
+      saveJSON(STORAGE_KEYS.dayNotes, state.dayNotes);
+    });
+
+    bindCopyButtons(root);
+
+    // Keep active day pill centered
+    const activePill = root.querySelector('.day-pill.active');
+    if (activePill) {
+      activePill.scrollIntoView({ behavior: 'auto', inline: 'center', block: 'nearest' });
+    }
+    setTimeout(syncStripArrows, 50);
+  }
+
+  function renderWeatherPanel(dayObj) {
+    const w = dayObj.weather;
+    if (!w) return '';
+    const live = WeatherService.getForDay(dayObj);
+    if (live) {
+      const { icon, label } = WeatherService.decodeWmo(live.code);
+      const rainWarn = live.rainProb >= 40;
+      const windWarn = live.windMax >= 35;
+      const uvWarn = live.uvMax >= 8;
+      const coldWarn = live.tMin <= 10;
+      return `
+        <div class="weather-panel">
+          <div class="weather-head">
+            <div class="weather-main">
+              <span class="weather-emoji">${icon}</span>
+              <div>
+                <div class="weather-temp">${esc(w.name)} · ${live.tMin}° ~ ${live.tMax}°C</div>
+                <div class="weather-desc">${esc(label)} · 日出 ${esc(live.sunrise)} ／ 日落 ${esc(live.sunset)}</div>
+              </div>
+            </div>
+            <button type="button" class="chip-btn" id="refreshWeatherBtn" ${state.weatherLoading ? 'disabled' : ''}>
+              ${state.weatherLoading ? '更新中…' : '🔄 更新'}
+            </button>
+          </div>
+          <div class="weather-metrics">
+            <span class="weather-metric-pill ${rainWarn ? 'warn' : ''}">☔ 降雨 ${live.rainProb}%</span>
+            <span class="weather-metric-pill ${windWarn ? 'warn' : ''}">💨 風速 ${live.windMax} km/h</span>
+            <span class="weather-metric-pill ${uvWarn ? 'warn' : ''}">☀️ UV ${live.uvMax}${uvWarn ? '（強）' : ''}</span>
+            ${coldWarn ? `<span class="weather-metric-pill warn">🧥 夜間偏涼</span>` : ''}
+          </div>
+          <p class="weather-tip">💡 ${esc(w.tip)}</p>
+          <div class="weather-foot">
+            <span>Open-Meteo 即時預報（${esc(WeatherService.formatUpdatedTime(live.fetchedAt))} · 離線可用）</span>
+            <a href="${esc(w.metservice)}" target="_blank" rel="noopener">MetService ↗</a>
+          </div>
+        </div>
+      `;
+    }
+
+    return `
+      <div class="weather-panel">
+        <div class="weather-head">
+          <div class="weather-main">
+            <span class="weather-emoji">🌤️</span>
+            <div>
+              <div class="weather-temp">${esc(w.name)} · 夏季均溫 ${esc(w.climateTemp)}</div>
+              <div class="weather-desc">${esc(w.climateSun)}</div>
+            </div>
+          </div>
+          <button type="button" class="chip-btn" id="refreshWeatherBtn" ${state.weatherLoading ? 'disabled' : ''}>
+            ${state.weatherLoading ? '抓取中…' : '🔄 抓預報'}
+          </button>
+        </div>
+        <p class="weather-tip">💡 ${esc(w.tip)}</p>
+        <div class="weather-foot">
+          <span>進入未來 16 天預報窗口且連網時自動顯示逐日預報</span>
+          <a href="${esc(w.metservice)}" target="_blank" rel="noopener">MetService ↗</a>
+        </div>
+      </div>
+    `;
+  }
+
+  /* ---------- TAB 2: BOOKINGS ---------- */
+  function renderBookings(root) {
+    const trip = state.trip;
+    const subtabs = [
+      { id: 'stays', label: `住宿 (${trip.stays.length})` },
+      { id: 'activities', label: `活動 (${trip.activities.length})` },
+      { id: 'car', label: '租車＆停車' },
+      { id: 'flights', label: '航班' },
+      { id: 'emergency', label: '緊急聯絡' }
+    ];
+
+    let bodyHtml = '';
+    if (state.bookingSubtab === 'stays') {
+      bodyHtml = trip.stays.map((s) => {
+        const lockVal = state.lockboxNotes[s.id] || '';
+        return `
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <span class="badge badge-accent">${esc(s.city)} · ${esc(s.platform)}</span>
+                <h3 class="card-title" style="margin-top:6px;">${esc(s.name)}</h3>
+                <p class="card-subtitle">${esc(s.dates)}</p>
+              </div>
+            </div>
+            <p style="margin:6px 0; font-size:13.5px; color:var(--text-secondary);">
+              <strong>房型：</strong>${esc(s.room)}<br/>
+              <strong>入住／退房：</strong>${esc(s.checkin)} ／ ${esc(s.checkout)}<br/>
+              ${s.cost ? `<strong>費用：</strong>${esc(s.cost)}<br/>` : ''}
+              <strong>地址：</strong>${esc(s.address)}
+            </p>
+            <div class="alert-box alert-info" style="margin:8px 0;">${esc(s.note)}</div>
+            <div class="action-chips">
+              ${s.code ? `<button type="button" class="chip-btn code-chip" data-copy="${esc(s.code)}">📋 確認碼 ${esc(s.code)}</button>` : ''}
+              <a class="chip-btn" href="${buildMapUrl(s.address)}" target="_blank" rel="noopener">🧭 導航</a>
+              ${s.phone ? `<a class="chip-btn" href="tel:${esc(s.phone)}">📞 ${esc(s.phoneDisplay || s.phone)}</a>` : ''}
+              ${s.email ? `<button type="button" class="chip-btn" data-copy="${esc(s.email)}">✉️ 複製 Email</button>` : ''}
+            </div>
+            ${s.hasLockbox ? `
+              <div style="margin-top:10px;">
+                <label class="section-label" style="display:block; margin:0 0 4px;">🔑 密碼盒 / 自助入住密碼筆記（本機儲存）</label>
+                <input type="text" class="input-field" style="min-height:40px; font-size:14px;" data-lockbox="${esc(s.id)}"
+                       value="${esc(lockVal)}" placeholder="收到房東密碼或停車位編號後記在這裡…" />
+              </div>
+            ` : ''}
+          </article>
+        `;
+      }).join('');
+    } else if (state.bookingSubtab === 'activities') {
+      bodyHtml = trip.activities.map((a) => `
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <span class="badge ${a.status === '已確認' ? 'badge-ok' : 'badge-muted'}">${esc(a.status)}</span>
+              <h3 class="card-title" style="margin-top:6px;">${esc(a.name)}</h3>
+              <p class="card-subtitle">🕒 ${esc(a.dateTime)}</p>
+            </div>
+          </div>
+          <p style="margin:6px 0; font-size:13.5px; color:var(--text-secondary);">
+            <strong>地點：</strong>${esc(a.location)}<br/>
+            <strong>費用：</strong>${esc(a.cost)}<br/>
+            <strong>提醒：</strong>${esc(a.note)}
+          </p>
+          <div class="action-chips">
+            ${a.code ? `<button type="button" class="chip-btn code-chip" data-copy="${esc(a.code)}">📋 #${esc(a.code)}</button>` : ''}
+            ${a.extraCode ? `<button type="button" class="chip-btn code-chip" data-copy="${esc(a.extraCode)}">📋 ${esc(a.extraCode)}</button>` : ''}
+            <a class="chip-btn" href="${buildMapUrl(a.location)}" target="_blank" rel="noopener">🧭 導航集合點</a>
+            ${a.phone ? `<a class="chip-btn" href="tel:${esc(a.phone)}">📞 撥號</a>` : ''}
+          </div>
+        </article>
+      `).join('');
+    } else if (state.bookingSubtab === 'car') {
+      const c = trip.carRental;
+      bodyHtml = `
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <span class="badge badge-ok">已確認 · ${esc(c.days)}</span>
+              <h3 class="card-title" style="margin-top:6px;">${esc(c.company)}</h3>
+              <p class="card-subtitle">${esc(c.vehicle)}</p>
+            </div>
+          </div>
+          <div class="kv-grid" style="margin:10px 0;">
+            <div class="kv-box"><div class="k">總費用</div><div class="v">${esc(c.totalCost)}</div></div>
+            <div class="kv-box"><div class="k">預訂編號</div><div class="v">#${esc(c.bookingId)}</div></div>
+          </div>
+          <p style="font-size:13.5px; color:var(--text-secondary); margin:8px 0;">${esc(c.coverage)}</p>
+          <div class="action-chips">
+            <button type="button" class="chip-btn code-chip" data-copy="${esc(c.bookingId)}">📋 複製編號 #${esc(c.bookingId)}</button>
+            ${c.phones.map((p) => `<a class="chip-btn" href="tel:${esc(p.phone)}">📞 ${esc(p.label)} ${esc(p.display)}</a>`).join('')}
+            <a class="chip-btn" href="${buildMapUrl(c.returnAddress)}" target="_blank" rel="noopener">🧭 導航還車點</a>
+          </div>
+        </article>
+
+        <article class="card">
+          <h3 class="card-title">🛬 12/20 14:30 機場取車指引</h3>
+          <ol class="bullet-list" style="margin-top:8px;">
+            ${c.pickupSteps.map((s) => `<li>${esc(s)}</li>`).join('')}
+          </ol>
+        </article>
+
+        <article class="card">
+          <h3 class="card-title">🔑 01/02 21:00 前市區還車指引</h3>
+          <p class="card-subtitle" style="margin-bottom:8px;">${esc(c.returnAddress)}</p>
+          <ol class="bullet-list">
+            ${c.returnSteps.map((s) => `<li>${esc(s)}</li>`).join('')}
+          </ol>
+        </article>
+
+        <article class="card">
+          <h3 class="card-title">🅿️ 基督城停車實戰備忘</h3>
+          <ul class="bullet-list" style="margin-top:8px;">
+            ${c.parkingTips.map((s) => `<li>${esc(s)}</li>`).join('')}
+          </ul>
+        </article>
+      `;
+    } else if (state.bookingSubtab === 'flights') {
+      const f = trip.flights;
+      bodyHtml = `
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <span class="badge badge-accent">${esc(f.cabin)}</span>
+              <h3 class="card-title" style="margin-top:6px;">${esc(f.airline)}</h3>
+              <p class="card-subtitle">旅客：${esc(trip.meta.travelers)}</p>
+            </div>
+            <button type="button" class="chip-btn code-chip" data-copy="${esc(f.pnr)}">📋 ${esc(f.pnr)}</button>
+          </div>
+          ${f.segments.map((seg) => `
+            <div class="flight-leg">
+              <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--text-muted); font-weight:700;">
+                <span>${esc(seg.leg)} · ${esc(seg.flightNo)}</span>
+                <span>座位 ${esc(seg.seat)}</span>
+              </div>
+              <div class="flight-route">
+                <span>${esc(seg.from)}</span>
+                <span style="color:var(--accent);">→</span>
+                <span>${esc(seg.to)}</span>
+              </div>
+              <div class="flight-meta">
+                <span>起飛：${esc(seg.depart)}</span>
+                <span>抵達：${esc(seg.arrive)}</span>
+                <span>飛行：${esc(seg.duration)}</span>
+              </div>
+            </div>
+          `).join('')}
+        </article>
+      `;
+    } else if (state.bookingSubtab === 'emergency') {
+      bodyHtml = `
+        <article class="card">
+          <h3 class="card-title" style="margin-bottom:10px;">🆘 紐西蘭緊急與重要電話</h3>
+          ${trip.emergencyContacts.map((e) => `
+            <div class="expense-row">
+              <div>
+                <div style="font-weight:700;">${esc(e.label)}</div>
+                <div style="font-size:12px; color:var(--text-muted);">${esc(e.note)}</div>
+              </div>
+              <a class="btn btn-primary btn-sm" href="tel:${esc(e.phone)}">📞 ${esc(e.display || e.phone)}</a>
+            </div>
+          `).join('')}
+        </article>
+        <article class="card">
+          <h3 class="card-title">🌐 紐西蘭路況與天氣快捷連結（有訊號時使用）</h3>
+          <div class="action-chips" style="margin-top:10px;">
+            <a class="chip-btn" href="https://www.journeys.nzta.govt.nz/highway-conditions" target="_blank" rel="noopener">🛣️ NZTA 即時路況</a>
+            <a class="chip-btn" href="https://www.metservice.com/towns-cities/locations/queenstown" target="_blank" rel="noopener">🌤️ MetService 天氣</a>
+            <a class="chip-btn" href="https://www.doc.govt.nz/parks-and-recreation/places-to-go/canterbury/places/aoraki-mount-cook-national-park/" target="_blank" rel="noopener">⛰️ DOC 庫克山步道狀況</a>
+            <a class="chip-btn" href="https://www.travellerdeclaration.govt.nz/" target="_blank" rel="noopener">🛂 NZTD 入境申報</a>
+          </div>
+        </article>
+      `;
+    }
+
+    root.innerHTML = `
+      <div class="seg-scroll">
+        ${subtabs.map((t) => `
+          <button type="button" class="seg-btn ${state.bookingSubtab === t.id ? 'active' : ''}" data-subtab="${t.id}">
+            ${esc(t.label)}
+          </button>
+        `).join('')}
+      </div>
+      ${bodyHtml}
+    `;
+
+    root.querySelectorAll('[data-subtab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.bookingSubtab = btn.dataset.subtab;
+        renderBookings(root);
+      });
+    });
+
+    root.querySelectorAll('[data-lockbox]').forEach((input) => {
+      input.addEventListener('input', (e) => {
+        state.lockboxNotes[input.dataset.lockbox] = e.target.value;
+        saveJSON(STORAGE_KEYS.lockboxNotes, state.lockboxNotes);
+      });
+    });
+
+    bindCopyButtons(root);
+  }
+
+  /* ---------- TAB 3: FOOD ---------- */
+  function renderFood(root) {
+    const trip = state.trip;
+    const regions = ['全部', '已訂位 ✅', '米其林/必比登 ⭐', '基督城', '奧馬魯', '特威澤爾/庫克山', '皇后鎮/箭鎮', '蒂阿瑙', '瓦納卡', '蒂卡波湖'];
+
+    const filtered = trip.restaurants.filter((r) => {
+      if (state.foodFilter === '全部') return true;
+      if (state.foodFilter === '已訂位 ✅') return !!r.booked;
+      if (state.foodFilter === '米其林/必比登 ⭐') return !!r.michelin;
+      return r.region === state.foodFilter;
+    });
+
+    root.innerHTML = `
+      <details class="card" style="cursor:pointer;">
+        <summary style="font-weight:700; font-size:15px; list-style:none; display:flex; justify-content:space-between; align-items:center;">
+          <span>🍽️ 自炊、早餐與假日附加費策略備忘</span>
+          <span style="font-size:12px; color:var(--accent);">展開 ▾</span>
+        </summary>
+        <div style="margin-top:12px; display:flex; flex-direction:column; gap:8px;">
+          ${trip.diningTips.cookingSummary.map((item) => `
+            <div style="padding:10px 12px; border-radius:12px; background:var(--surface-subtle); font-size:13.5px;">
+              <strong style="color:var(--accent);">${esc(item.tag)}：</strong>${esc(item.text)}
+            </div>
+          `).join('')}
+        </div>
+      </details>
+
+      <div class="seg-scroll">
+        ${regions.map((rg) => `
+          <button type="button" class="seg-btn ${state.foodFilter === rg ? 'active' : ''}" data-food-filter="${esc(rg)}">
+            ${esc(rg)}
+          </button>
+        `).join('')}
+      </div>
+
+      ${filtered.map((r) => `
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <div style="display:flex; flex-wrap:wrap; gap:5px; margin-bottom:5px;">
+                <span class="badge badge-muted">${esc(r.region)}</span>
+                ${r.booked ? `<span class="badge badge-ok">✅ 已訂位 ${esc(r.bookingTime || '')}</span>` : ''}
+                ${r.michelin ? `<span class="badge badge-warn">⭐ ${esc(r.michelin)}</span>` : ''}
+                ${r.walkin ? `<span class="badge badge-accent">免訂位</span>` : ''}
+              </div>
+              <h3 class="card-title">${esc(r.name)}</h3>
+              <p class="card-subtitle">${esc(r.type)} · ${esc(r.rating)} · ${esc(r.price)}</p>
+            </div>
+          </div>
+          <p style="margin:6px 0; font-size:13.5px; color:var(--text-secondary);">${esc(r.note)}</p>
+          <div class="action-chips">
+            ${r.code ? `<button type="button" class="chip-btn code-chip" data-copy="${esc(r.code)}">📋 訂位號 #${esc(r.code)}</button>` : ''}
+            ${r.address ? `<a class="chip-btn" href="${buildMapUrl(r.address)}" target="_blank" rel="noopener">🧭 導航</a>` : ''}
+            ${r.phone ? `<a class="chip-btn" href="tel:${esc(r.phone)}">📞 電話</a>` : ''}
+            ${r.url ? `<a class="chip-btn" href="${esc(r.url)}" target="_blank" rel="noopener">🌐 官網/訂位</a>` : ''}
+          </div>
+        </article>
+      `).join('')}
+    `;
+
+    root.querySelectorAll('[data-food-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.foodFilter = btn.dataset.foodFilter;
+        renderFood(root);
+      });
+    });
+
+    bindCopyButtons(root);
+  }
+
+  /* ---------- TAB 4: CHECKLIST ---------- */
+  function renderChecklist(root) {
+    const trip = state.trip;
+    const list = trip.checklists.find((c) => c.id === state.checklistSubtab) || trip.checklists[0];
+    const customs = state.customItems[list.id] || [];
+    const allBuiltIn = list.groups.flatMap((g) => g.items);
+    const totalCount = allBuiltIn.length + customs.length;
+    const doneCount =
+      allBuiltIn.filter((i) => state.checks[i.id]).length +
+      customs.filter((i) => state.checks[i.id]).length;
+    const pct = totalCount ? Math.round((doneCount / totalCount) * 100) : 0;
+
+    root.innerHTML = `
+      <div class="seg-scroll">
+        ${trip.checklists.map((c) => `
+          <button type="button" class="seg-btn ${list.id === c.id ? 'active' : ''}" data-cl-id="${esc(c.id)}">
+            ${esc(c.title.split('（')[0].replace('行前證件、檢疫與裝備清單', '行前＆檢疫').replace('12/24 Frankton 聖誕超市大採買', '12/24 聖誕採買').replace('01/02 基督城還車檢查表', '01/02 還車檢查'))}
+          </button>
+        `).join('')}
+      </div>
+
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">${esc(list.title)}</h2>
+            ${list.subtitle ? `<p class="card-subtitle">${esc(list.subtitle)}</p>` : ''}
+          </div>
+          <span class="badge badge-accent">${doneCount} / ${totalCount} (${pct}%)</span>
+        </div>
+        <div class="progress-bar-wrap">
+          <div class="progress-bar-fill" style="width:${pct}%"></div>
+        </div>
+
+        ${list.groups.map((g) => `
+          <div class="section-label">${esc(g.name)}</div>
+          <div>
+            ${g.items.map((item) => {
+              const checked = !!state.checks[item.id];
+              return `
+                <label class="check-item ${checked ? 'done' : ''}">
+                  <input type="checkbox" data-check-id="${esc(item.id)}" ${checked ? 'checked' : ''} />
+                  <span class="check-text">${esc(item.text)}</span>
+                </label>
+              `;
+            }).join('')}
+          </div>
+        `).join('')}
+
+        ${customs.length ? `
+          <div class="section-label">自訂新增項目</div>
+          <div>
+            ${customs.map((item) => {
+              const checked = !!state.checks[item.id];
+              return `
+                <div class="check-item ${checked ? 'done' : ''}">
+                  <input type="checkbox" data-check-id="${esc(item.id)}" ${checked ? 'checked' : ''} />
+                  <span class="check-text">${esc(item.text)}</span>
+                  <button type="button" class="chip-btn" data-del-custom="${esc(item.id)}" style="padding:2px 8px;">✕</button>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        ` : ''}
+
+        <form id="addCheckForm" style="display:flex; gap:8px; margin-top:14px;">
+          <input type="text" id="newCheckInput" class="input-field" style="min-height:40px; font-size:14px;" placeholder="自行新增清單項目…" />
+          <button type="submit" class="btn btn-primary btn-sm" style="flex-shrink:0;">＋ 新增</button>
+        </form>
+      </article>
+    `;
+
+    root.querySelectorAll('[data-cl-id]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.checklistSubtab = btn.dataset.clId;
+        renderChecklist(root);
+      });
+    });
+
+    root.querySelectorAll('[data-check-id]').forEach((cb) => {
+      cb.addEventListener('change', () => {
+        state.checks[cb.dataset.checkId] = cb.checked;
+        saveJSON(STORAGE_KEYS.checks, state.checks);
+        renderChecklist(root);
+      });
+    });
+
+    root.querySelectorAll('[data-del-custom]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.delCustom;
+        state.customItems[list.id] = (state.customItems[list.id] || []).filter((i) => i.id !== id);
+        delete state.checks[id];
+        saveJSON(STORAGE_KEYS.customItems, state.customItems);
+        saveJSON(STORAGE_KEYS.checks, state.checks);
+        renderChecklist(root);
+      });
+    });
+
+    document.getElementById('addCheckForm')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const input = document.getElementById('newCheckInput');
+      const text = input.value.trim();
+      if (!text) return;
+      if (!state.customItems[list.id]) state.customItems[list.id] = [];
+      state.customItems[list.id].push({ id: `c_${Date.now()}`, text });
+      saveJSON(STORAGE_KEYS.customItems, state.customItems);
+      renderChecklist(root);
+    });
+  }
+
+  /* ---------- TAB 5: TOOLS & SETTINGS ---------- */
+  function calcFx() {
+    const base = parseFloat(state.fx.nzd) || 0;
+    let mult = 1;
+    if (state.fx.holiday15) mult *= 1.15;
+    if (state.fx.card2) mult *= 1.02;
+    const finalNzd = base * mult;
+    const twd = finalNzd * state.fx.rate;
+    return { finalNzd, twd };
+  }
+
+  function renderTools(root) {
+    const { finalNzd, twd } = calcFx();
+    const totalNzd = state.expenses.reduce((sum, e) => sum + (Number(e.nzd) || 0), 0);
+    const totalTwd = totalNzd * state.fx.rate;
+
+    root.innerHTML = `
+      <!-- Theme & Navigation Settings -->
+      <article class="card">
+        <h3 class="card-title">🎨 外觀與導航偏好</h3>
+        <p class="card-subtitle" style="margin-bottom:10px;">支援「紐西蘭湖泊淺色」、「暗空深色」或自動跟隨 iPhone 系統</p>
+        <div class="theme-seg">
+          <button type="button" class="theme-opt ${state.themeMode === 'auto' ? 'active' : ''}" data-set-theme="auto">自動跟隨</button>
+          <button type="button" class="theme-opt ${state.themeMode === 'light' ? 'active' : ''}" data-set-theme="light">湖泊淺色</button>
+          <button type="button" class="theme-opt ${state.themeMode === 'dark' ? 'active' : ''}" data-set-theme="dark">暗空深色</button>
+        </div>
+        <div style="margin-top:12px;">
+          <div class="section-label" style="margin-top:0;">一鍵導航預設開啟</div>
+          <div class="theme-seg" style="grid-template-columns: repeat(2, 1fr);">
+            <button type="button" class="theme-opt ${state.mapApp === 'google' ? 'active' : ''}" data-set-map="google">Google Maps</button>
+            <button type="button" class="theme-opt ${state.mapApp === 'apple' ? 'active' : ''}" data-set-map="apple">Apple 地圖</button>
+          </div>
+        </div>
+      </article>
+
+      <!-- Currency Converter -->
+      <article class="card">
+        <h3 class="card-title">💱 紐幣 ↔ 台幣快捷換算</h3>
+        <p class="card-subtitle" style="margin-bottom:10px;">離線可用，內建 12/26・01/01 國定假日 +15% 與刷卡 +2% 試算</p>
+        <div class="fx-grid">
+          <div>
+            <label class="section-label" style="display:block; margin:0 0 4px;">紐幣 NZD</label>
+            <input type="number" step="any" id="fxNzdInput" class="input-field" value="${esc(state.fx.nzd)}" />
+          </div>
+          <div>
+            <label class="section-label" style="display:block; margin:0 0 4px;">匯率 (1 NZD = TWD)</label>
+            <input type="number" step="0.05" id="fxRateInput" class="input-field" value="${esc(state.fx.rate)}" />
+          </div>
+        </div>
+        <div class="toggle-pills">
+          <button type="button" class="seg-btn ${state.fx.holiday15 ? 'active' : ''}" id="toggleHoliday15">+15% 假日附加費</button>
+          <button type="button" class="seg-btn ${state.fx.card2 ? 'active' : ''}" id="toggleCard2">+2% 刷卡手續費</button>
+        </div>
+        <div class="fx-result">
+          <div>
+            <div style="font-size:12px; color:var(--text-muted);">含附加費實付 NZD</div>
+            <div style="font-weight:700; font-size:16px;" id="fxFinalNzd">NZ$ ${finalNzd.toFixed(2)}</div>
+          </div>
+          <div style="text-align:right;">
+            <div style="font-size:12px; color:var(--text-muted);">約合台幣</div>
+            <div class="fx-big" id="fxFinalTwd">NT$ ${Math.round(twd).toLocaleString()}</div>
+          </div>
+        </div>
+      </article>
+
+      <!-- Simple Expense Tracker -->
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title">🧾 旅途簡易記帳（本機離線）</h3>
+            <p class="card-subtitle">累計 NZ$ ${totalNzd.toFixed(1)} ≈ NT$ ${Math.round(totalTwd).toLocaleString()}（每人約 NT$ ${Math.round(totalTwd / 2).toLocaleString()}）</p>
+          </div>
+          ${state.expenses.length ? `<button type="button" class="btn btn-secondary btn-sm" id="exportCsvBtn">匯出 CSV</button>` : ''}
+        </div>
+        <form id="expenseForm" style="display:grid; grid-template-columns: 1fr 1.2fr auto; gap:8px; margin-bottom:10px;">
+          <input type="number" step="any" id="expNzd" class="input-field" style="min-height:40px; font-size:14px;" placeholder="NZD 金額" required />
+          <input type="text" id="expDesc" class="input-field" style="min-height:40px; font-size:14px;" placeholder="項目（如加油/烤雞）" required />
+          <button type="submit" class="btn btn-primary btn-sm">記一筆</button>
+        </form>
+        ${state.expenses.length ? state.expenses.slice().reverse().map((ex) => `
+          <div class="expense-row">
+            <div>
+              <strong>${esc(ex.desc)}</strong>
+              <div style="font-size:11.5px; color:var(--text-muted);">${esc(ex.date)}</div>
+            </div>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <div style="text-align:right;">
+                <div style="font-weight:700;">NZ$ ${Number(ex.nzd).toFixed(2)}</div>
+                <div style="font-size:11.5px; color:var(--text-muted);">≈ NT$ ${Math.round(ex.nzd * state.fx.rate).toLocaleString()}</div>
+              </div>
+              <button type="button" class="chip-btn" data-del-exp="${esc(ex.id)}" style="padding:2px 7px;">✕</button>
+            </div>
+          </div>
+        `).join('') : '<p style="font-size:13px; color:var(--text-muted); margin:6px 0 0;">尚無記帳紀錄，旅途中買油、超市、停車費可隨手記在這裡。</p>'}
+      </article>
+
+      <!-- Quick Vehicle & Travel Memos -->
+      <article class="card">
+        <h3 class="card-title">📝 車輛與重要備忘（本機儲存）</h3>
+        <div style="display:flex; flex-direction:column; gap:10px; margin-top:10px;">
+          <div>
+            <label class="section-label" style="display:block; margin:0 0 4px;">租車車牌號碼</label>
+            <input type="text" class="input-field" style="min-height:40px; font-size:14px;" data-memo="plate" value="${esc(state.quickMemo.plate)}" placeholder="12/20 取車後記在這裡（繳停車費常用）" />
+          </div>
+          <div>
+            <label class="section-label" style="display:block; margin:0 0 4px;">油種備忘</label>
+            <input type="text" class="input-field" style="min-height:40px; font-size:14px;" data-memo="fuelType" value="${esc(state.quickMemo.fuelType)}" />
+          </div>
+          <div>
+            <label class="section-label" style="display:block; margin:0 0 4px;">旅平險保單編號 / 急難電話</label>
+            <input type="text" class="input-field" style="min-height:40px; font-size:14px;" data-memo="insurance" value="${esc(state.quickMemo.insurance)}" placeholder="安達 / 富邦保單號與 24h 海外急難專線" />
+          </div>
+          <div>
+            <label class="section-label" style="display:block; margin:0 0 4px;">其他備忘</label>
+            <textarea class="note-textarea" data-memo="other" placeholder="任何想隨時查的備註…">${esc(state.quickMemo.other)}</textarea>
+          </div>
+        </div>
+      </article>
+
+      <!-- Security & Password Management -->
+      <article class="card">
+        <h3 class="card-title">🔐 隱私安全與自訂密碼</h3>
+        <p class="card-subtitle" style="margin-bottom:12px;">
+          所有行程資料以 AES-256-GCM 加密儲存。你可以隨時在這裡用新密碼重新加密並匯出 <code>trip-data.enc.json</code>，覆蓋 GitHub 上的同名檔案即可更換密碼。
+        </p>
+        <div style="display:flex; flex-wrap:wrap; gap:8px;">
+          <button type="button" class="btn btn-primary btn-sm" id="openChangePwdBtn">🔑 更改密碼 / 匯出加密檔</button>
+          <button type="button" class="btn btn-danger btn-sm" id="lockNowBtn">🔒 立即上鎖</button>
+        </div>
+      </article>
+    `;
+
+    // Bind tool events
+    root.querySelectorAll('[data-set-theme]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        applyTheme(btn.dataset.setTheme);
+        renderTools(root);
+      });
+    });
+
+    root.querySelectorAll('[data-set-map]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.mapApp = btn.dataset.setMap;
+        localStorage.setItem(STORAGE_KEYS.mapApp, state.mapApp);
+        renderTools(root);
+        showToast(`導航已切換為 ${state.mapApp === 'apple' ? 'Apple 地圖' : 'Google Maps'}`);
+      });
+    });
+
+    const updateFxDisplay = () => {
+      const res = calcFx();
+      const nzdEl = document.getElementById('fxFinalNzd');
+      const twdEl = document.getElementById('fxFinalTwd');
+      if (nzdEl) nzdEl.textContent = `NZ$ ${res.finalNzd.toFixed(2)}`;
+      if (twdEl) twdEl.textContent = `NT$ ${Math.round(res.twd).toLocaleString()}`;
+    };
+
+    document.getElementById('fxNzdInput')?.addEventListener('input', (e) => {
+      state.fx.nzd = e.target.value;
+      updateFxDisplay();
+    });
+
+    document.getElementById('fxRateInput')?.addEventListener('input', (e) => {
+      const val = parseFloat(e.target.value);
+      if (val > 0) {
+        state.fx.rate = val;
+        localStorage.setItem(STORAGE_KEYS.fxRate, String(val));
+        updateFxDisplay();
+      }
+    });
+
+    document.getElementById('toggleHoliday15')?.addEventListener('click', () => {
+      state.fx.holiday15 = !state.fx.holiday15;
+      renderTools(root);
+    });
+
+    document.getElementById('toggleCard2')?.addEventListener('click', () => {
+      state.fx.card2 = !state.fx.card2;
+      renderTools(root);
+    });
+
+    document.getElementById('expenseForm')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const nzd = parseFloat(document.getElementById('expNzd').value);
+      const desc = document.getElementById('expDesc').value.trim();
+      if (!nzd || !desc) return;
+      state.expenses.push({
+        id: `e_${Date.now()}`,
+        nzd,
+        desc,
+        date: new Date().toLocaleDateString('zh-TW', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+      });
+      saveJSON(STORAGE_KEYS.expenses, state.expenses);
+      renderTools(root);
+    });
+
+    root.querySelectorAll('[data-del-exp]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.expenses = state.expenses.filter((e) => e.id !== btn.dataset.delExp);
+        saveJSON(STORAGE_KEYS.expenses, state.expenses);
+        renderTools(root);
+      });
+    });
+
+    document.getElementById('exportCsvBtn')?.addEventListener('click', () => {
+      const rows = [['時間', '項目', 'NZD', '約合TWD']];
+      state.expenses.forEach((e) => rows.push([e.date, e.desc, e.nzd, Math.round(e.nzd * state.fx.rate)]));
+      const csv = '\uFEFF' + rows.map((r) => r.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(',')).join('\n');
+      downloadFile('nz2026-expenses.csv', csv, 'text/csv;charset=utf-8');
+    });
+
+    root.querySelectorAll('[data-memo]').forEach((el) => {
+      el.addEventListener('input', () => {
+        state.quickMemo[el.dataset.memo] = el.value;
+        saveJSON(STORAGE_KEYS.quickMemo, state.quickMemo);
+      });
+    });
+
+    document.getElementById('openChangePwdBtn')?.addEventListener('click', openPasswordEncryptModal);
+    document.getElementById('lockNowBtn')?.addEventListener('click', () => {
+      if (window.__PREVIEW_TRIP_DATA__) {
+        showToast('預覽模式不需上鎖，正式網站版可一鍵上鎖');
+        return;
+      }
+      lockApp();
+    });
+  }
+
+  /* ---------- Password Re-Encrypt Modal (Zero-Knowledge) ---------- */
+  function openPasswordEncryptModal() {
+    openModal(`
+      <div class="card-header">
+        <div>
+          <h3 class="card-title">🔑 設定／更改解鎖密碼</h3>
+          <p class="card-subtitle">全程在您的瀏覽器本機 AES-256 加密，密碼絕不會外傳</p>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" id="closeModalBtn">關閉</button>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:10px; margin-top:8px;">
+        <input type="password" id="newPwd1" class="input-field" placeholder="輸入新密碼（建議 6 碼以上英數）" autocomplete="new-password" />
+        <input type="password" id="newPwd2" class="input-field" placeholder="再次輸入新密碼確認" autocomplete="new-password" />
+        <button type="button" class="btn btn-primary" id="genEncBtn">產生加密檔 trip-data.enc.json</button>
+        <div id="encErr" class="lock-error hidden"></div>
+        <div id="encResultWrap" class="hidden" style="display:flex; flex-direction:column; gap:8px; margin-top:4px;">
+          <div class="alert-box alert-info" style="margin:0;">
+            ✅ <strong>加密完成！</strong>請點下方按鈕下載 <code>trip-data.enc.json</code>（或複製內容），到 GitHub 專案頁覆蓋 <code>trip-data.enc.json</code> 並 Commit，等待約 1 分鐘即生效。
+          </div>
+          <textarea id="encOutput" class="code-output" readonly></textarea>
+          <div style="display:flex; gap:8px;">
+            <button type="button" class="btn btn-primary btn-sm" id="downloadEncBtn" style="flex:1;">⬇️ 下載 trip-data.enc.json</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="copyEncBtn" style="flex:1;">📋 複製密文 JSON</button>
+          </div>
+        </div>
+      </div>
+    `);
+
+    document.getElementById('closeModalBtn')?.addEventListener('click', closeModal);
+    let lastJsonStr = '';
+
+    document.getElementById('genEncBtn')?.addEventListener('click', async () => {
+      const p1 = document.getElementById('newPwd1').value;
+      const p2 = document.getElementById('newPwd2').value;
+      const errEl = document.getElementById('encErr');
+      errEl.classList.add('hidden');
+
+      if (!p1 || p1.length < 4) {
+        errEl.textContent = '請輸入至少 4 碼以上的密碼（建議 6–12 碼英數混合）。';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      if (p1 !== p2) {
+        errEl.textContent = '兩次輸入的密碼不一致，請重新確認。';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      const btn = document.getElementById('genEncBtn');
+      btn.disabled = true;
+      btn.textContent = '本機 AES-256 加密中…';
+      try {
+        const encrypted = await CryptoVault.encryptObject(state.trip, p1);
+        lastJsonStr = JSON.stringify(encrypted, null, 2);
+        document.getElementById('encOutput').value = lastJsonStr;
+        document.getElementById('encResultWrap').classList.remove('hidden');
+        showToast('加密檔產生成功！');
+      } catch (err) {
+        errEl.textContent = '加密失敗：' + (err.message || err);
+        errEl.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '產生加密檔 trip-data.enc.json';
+      }
+    });
+
+    document.getElementById('downloadEncBtn')?.addEventListener('click', () => {
+      if (lastJsonStr) downloadFile('trip-data.enc.json', lastJsonStr, 'application/json');
+    });
+
+    document.getElementById('copyEncBtn')?.addEventListener('click', () => {
+      if (lastJsonStr) copyText(lastJsonStr, '加密檔 JSON');
+    });
+  }
+
+  function downloadFile(filename, content, mime) {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function enableHorizontalDragAndWheel(el, onScrollCallback) {
+    if (!el) return;
+    let isDown = false;
+    let startX = 0;
+    let startScrollLeft = 0;
+    let dragged = false;
+
+    el.addEventListener('wheel', (e) => {
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        e.preventDefault();
+        el.scrollLeft += e.deltaY;
+      }
+    }, { passive: false });
+
+    el.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      isDown = true;
+      dragged = false;
+      el.dataset.wasDragged = '0';
+      startX = e.pageX;
+      startScrollLeft = el.scrollLeft;
+      el.classList.add('dragging');
+    });
+
+    const stopDrag = () => {
+      if (!isDown) return;
+      isDown = false;
+      el.classList.remove('dragging');
+      if (dragged) {
+        setTimeout(() => { el.dataset.wasDragged = '0'; }, 40);
+      }
+    };
+
+    window.addEventListener('mouseup', stopDrag);
+    el.addEventListener('mouseleave', stopDrag);
+
+    el.addEventListener('mousemove', (e) => {
+      if (!isDown) return;
+      const dx = e.pageX - startX;
+      if (Math.abs(dx) > 5) {
+        dragged = true;
+        el.dataset.wasDragged = '1';
+      }
+      if (dragged) {
+        e.preventDefault();
+        el.scrollLeft = startScrollLeft - dx;
+      }
+    });
+
+    if (onScrollCallback) {
+      el.addEventListener('scroll', onScrollCallback, { passive: true });
+    }
+  }
+
+  function bindCopyButtons(container) {
+    container.querySelectorAll('[data-copy]').forEach((btn) => {
+      btn.addEventListener('click', () => copyText(btn.dataset.copy, btn.dataset.copy));
+    });
+  }
+
+  // Expose helper for standalone preview/encryptor wrapper
+  window.__NZ_APP__ = {
+    CryptoVault,
+    openPasswordEncryptModal,
+    applyTheme
+  };
+
+  document.addEventListener('DOMContentLoaded', initApp);
+})();

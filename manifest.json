@@ -1,0 +1,25 @@
+{
+  "name": "紐西蘭南島 16 天自駕",
+  "short_name": "NZ 16天",
+  "description": "紐西蘭南島 16 天自駕離線行程手冊（2026/12/19 – 2027/01/03）",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F4F7F6",
+  "theme_color": "#0B7A8A",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

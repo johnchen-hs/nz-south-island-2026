@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-resolved-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>紐西蘭南島 16 天自駕手冊</title>
+  <meta name="description" content="紐西蘭南島 16 天自駕離線旅行手冊 PWA（2026/12/19 – 2027/01/03）" />
+  <meta name="theme-color" id="metaThemeColor" content="#F3F7F6" />
+
+  <!-- iOS Web App / PWA Meta -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="NZ 16天" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Lock Screen -->
+  <section id="lockScreen" class="lock-screen">
+    <div class="lock-card">
+      <div class="lock-icon-wrap">
+        <img src="./icons/apple-touch-icon.png" alt="NZ South Island App Icon" />
+      </div>
+      <h1 class="lock-title">紐西蘭南島 16 天自駕</h1>
+      <p class="lock-sub" id="lockSub">此行程已使用 AES-256 加密保護，請輸入專屬密碼解鎖。</p>
+
+      <form id="unlockForm" class="lock-input-group">
+        <input
+          id="passwordInput"
+          class="input-field"
+          type="password"
+          placeholder="輸入行程解鎖密碼"
+          autocomplete="current-password"
+          required
+        />
+        <label class="checkbox-row">
+          <input id="rememberDevice" type="checkbox" checked />
+          <span>記住在這支手機（之後離線打開免重打）</span>
+        </label>
+        <button type="submit" class="btn btn-primary" id="unlockBtn">解鎖行程手冊</button>
+      </form>
+
+      <div id="lockError" class="lock-error hidden"></div>
+      <div id="uninitNotice" class="alert-box alert-info hidden" style="margin-top: 14px; text-align: left;">
+        <strong>尚未放入加密行程檔</strong><br />
+        目前的 <code>trip-data.enc.json</code> 為空白佔位檔（保護隱私，不含任何個人資料）。請使用您的離線加密工具輸入自訂密碼產生密文後，覆蓋 GitHub 專案中的 <code>trip-data.enc.json</code> 即可啟用！
+      </div>
+
+      <div class="lock-status-pill" id="offlineBadge">
+        <span id="offlineDot">●</span>
+        <span id="offlineText">正在檢查離線快取…</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Unlocked App Shell -->
+  <div id="appShell" class="app-shell hidden">
+    <header class="top-bar">
+      <div class="top-brand">
+        <div class="top-brand-icon">
+          <img src="./icons/apple-touch-icon.png" alt="App Icon" />
+        </div>
+        <div class="top-brand-text">
+          <h1>紐西蘭南島 16 天</h1>
+          <p id="headerStatus">2026/12/19 – 2027/01/03</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button type="button" class="icon-pill-btn" id="quickThemeBtn" title="切換主題模式">
+          <span id="quickThemeLabel">自動</span>
+        </button>
+        <button type="button" class="icon-pill-btn" id="quickLockBtn" title="鎖定 App">🔒</button>
+      </div>
+    </header>
+
+    <main id="mainContent" class="main-content"></main>
+
+    <nav class="bottom-nav" aria-label="主要導覽">
+      <div class="bottom-nav-inner">
+        <button type="button" class="nav-item active" data-tab="itinerary">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          <span>行程</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="bookings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></svg>
+          <span>預訂</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="food">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>
+          <span>美食</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="checklist">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          <span>清單</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="tools">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>工具</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- Modal Container -->
+  <div id="modalBackdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div id="modalCard" class="modal-card"></div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
