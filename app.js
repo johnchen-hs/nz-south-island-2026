@@ -17,6 +17,7 @@
     lockboxNotes: 'nz2026_lockbox_notes_v1',
     quickMemo: 'nz2026_quick_memo_v1',
     fxRate: 'nz2026_fx_rate_v1',
+    fxMeta: 'nz2026_fx_meta_v1',
     expenses: 'nz2026_expenses_v1',
     weatherCache: 'nz2026_weather_cache_v1',
     geminiKey: 'nz2026_gemini_key_local_v1',
@@ -46,8 +47,17 @@
       other: ''
     }),
     fx: {
-      nzd: '100',
+      expr: '100',
+      justEvaluated: false,
+      direction: 'nzd2twd',
       rate: parseFloat(localStorage.getItem(STORAGE_KEYS.fxRate)) || 17.9,
+      meta: loadJSON(STORAGE_KEYS.fxMeta, {
+        updatedAt: '',
+        dateLabel: '',
+        source: '預設參考匯率',
+        manual: false
+      }),
+      loading: false,
       holiday15: false,
       card2: false
     },
@@ -507,6 +517,96 @@
     return null;
   }
 
+  /* ---------- Live FX Service (NZD -> TWD, Free & Offline-Cached) ---------- */
+  const FxService = {
+    async fetchJsonWithTimeout(url, timeoutMs = 7000) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+      try {
+        const res = await fetch(url, { signal: ctrl.signal, cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return await res.json();
+      } finally {
+        clearTimeout(timer);
+      }
+    },
+
+    async fetchLatest(force = false) {
+      if (state.fx.loading) return;
+      if (!navigator.onLine) {
+        if (force) showToast('目前離線，沿用手機已快取匯率');
+        return;
+      }
+      if (!force) {
+        if (state.fx.meta?.manual) return;
+        const last = state.fx.meta?.updatedAt ? new Date(state.fx.meta.updatedAt).getTime() : 0;
+        if (last && Date.now() - last < 6 * 60 * 60 * 1000) return;
+      }
+
+      state.fx.loading = true;
+      if (state.activeTab === 'tools') renderMain();
+
+      const providers = [
+        {
+          name: 'ExchangeRate-API',
+          url: 'https://open.er-api.com/v6/latest/NZD',
+          parse: (j) => ({ rate: Number(j?.rates?.TWD), dateLabel: '' })
+        },
+        {
+          name: 'Currency API (CDN)',
+          url: 'https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/nzd.min.json',
+          parse: (j) => ({ rate: Number(j?.nzd?.twd), dateLabel: j?.date || '' })
+        },
+        {
+          name: 'Currency API (Mirror)',
+          url: 'https://latest.currency-api.pages.dev/v1/currencies/nzd.min.json',
+          parse: (j) => ({ rate: Number(j?.nzd?.twd), dateLabel: j?.date || '' })
+        }
+      ];
+
+      let updated = false;
+      for (const p of providers) {
+        try {
+          const json = await this.fetchJsonWithTimeout(p.url);
+          const { rate: rawRate, dateLabel } = p.parse(json);
+          if (Number.isFinite(rawRate) && rawRate > 5 && rawRate < 50) {
+            const rounded = Math.round(rawRate * 100) / 100;
+            state.fx.rate = rounded;
+            state.fx.meta = {
+              updatedAt: new Date().toISOString(),
+              dateLabel,
+              source: p.name,
+              manual: false
+            };
+            localStorage.setItem(STORAGE_KEYS.fxRate, String(rounded));
+            saveJSON(STORAGE_KEYS.fxMeta, state.fx.meta);
+            updated = true;
+            break;
+          }
+        } catch {
+          // Try next free FX provider
+        }
+      }
+
+      state.fx.loading = false;
+      if (updated) {
+        if (force) showToast(`已更新最新匯率：1 NZD ≈ NT$${state.fx.rate.toFixed(2)}`);
+      } else if (force) {
+        showToast('暫時無法連線匯率服務，沿用目前匯率');
+      }
+      if (state.activeTab === 'tools') renderMain();
+    },
+
+    formatStatusText() {
+      const m = state.fx.meta || {};
+      if (m.manual) return '手動自訂匯率（點右上更新可抓最新）';
+      if (m.updatedAt) {
+        return `自動更新 · ${WeatherService.formatUpdatedTime(m.updatedAt)}（離線可用）`;
+      }
+      return '連網開啟 App 自動抓最新匯率（離線可用）';
+    }
+  };
+
   function openUnlockedApp(tripData) {
     state.trip = tripData;
     state.activeDayIndex = detectDefaultDayIndex(tripData.days);
@@ -518,6 +618,7 @@
     }
     renderMain();
     loadBookedMenus();
+    FxService.fetchLatest(false);
     WeatherService.prefetchAll(tripData.days, false);
   }
 
@@ -532,7 +633,7 @@
     showToast('已鎖定並清除本機自動登入');
   }
 
-  const APP_VERSION = 'v7';
+  const APP_VERSION = 'v8';
 
   function registerServiceWorker() {
     const badgeText = document.getElementById('offlineText');
@@ -1368,18 +1469,175 @@
   }
 
   /* ---------- TAB 5: TOOLS & SETTINGS ---------- */
+  function evalCalcExpr(rawExpr) {
+    const cleaned = String(rawExpr || '').replace(/\s+/g, '').replace(/[+\-*/.]+$/, '');
+    if (!cleaned) return 0;
+    const tokens = [];
+    let i = 0;
+    while (i < cleaned.length) {
+      const ch = cleaned[i];
+      const isUnaryMinus = ch === '-' && (tokens.length === 0 || typeof tokens[tokens.length - 1] === 'string');
+      if ((ch >= '0' && ch <= '9') || ch === '.' || isUnaryMinus) {
+        let numStr = isUnaryMinus ? '-' : '';
+        if (isUnaryMinus) i++;
+        while (i < cleaned.length && ((cleaned[i] >= '0' && cleaned[i] <= '9') || cleaned[i] === '.')) {
+          numStr += cleaned[i++];
+        }
+        const n = Number(numStr);
+        if (!Number.isFinite(n)) return null;
+        tokens.push(n);
+      } else if ('+-*/'.includes(ch)) {
+        tokens.push(ch);
+        i++;
+      } else {
+        return null;
+      }
+    }
+    if (!tokens.length || typeof tokens[0] !== 'number') return null;
+
+    // Pass 1: * and /
+    const pass1 = [tokens[0]];
+    for (let idx = 1; idx < tokens.length; idx += 2) {
+      const op = tokens[idx];
+      const rhs = tokens[idx + 1];
+      if (typeof rhs !== 'number') break;
+      if (op === '*') {
+        pass1[pass1.length - 1] *= rhs;
+      } else if (op === '/') {
+        if (rhs === 0) return null;
+        pass1[pass1.length - 1] /= rhs;
+      } else {
+        pass1.push(op, rhs);
+      }
+    }
+
+    // Pass 2: + and -
+    let result = pass1[0];
+    for (let idx = 1; idx < pass1.length; idx += 2) {
+      const op = pass1[idx];
+      const rhs = pass1[idx + 1];
+      if (typeof rhs !== 'number') break;
+      result = op === '+' ? result + rhs : result - rhs;
+    }
+
+    if (!Number.isFinite(result)) return null;
+    return Math.round(result * 1e6) / 1e6;
+  }
+
+  function formatCalcExprPretty(expr) {
+    return String(expr || '0')
+      .replace(/\*/g, ' × ')
+      .replace(/\//g, ' ÷ ')
+      .replace(/\+/g, ' + ')
+      .replace(/([\d.])-/g, '$1 − ');
+  }
+
+  function formatCalcNumber(num) {
+    if (!Number.isFinite(num)) return '0';
+    const rounded = Math.round(num * 10000) / 10000;
+    return String(rounded);
+  }
+
   function calcFx() {
-    const base = parseFloat(state.fx.nzd) || 0;
+    const val = evalCalcExpr(state.fx.expr);
+    if (val === null) {
+      return { error: true, base: 0, finalNzd: 0, twd: 0, mult: 1 };
+    }
+    const rate = state.fx.rate > 0 ? state.fx.rate : 17.9;
+    if (state.fx.direction === 'twd2nzd') {
+      const twd = val;
+      const finalNzd = twd / rate;
+      return { error: false, base: val, finalNzd, twd, mult: 1 };
+    }
     let mult = 1;
     if (state.fx.holiday15) mult *= 1.15;
     if (state.fx.card2) mult *= 1.02;
-    const finalNzd = base * mult;
-    const twd = finalNzd * state.fx.rate;
-    return { finalNzd, twd };
+    const finalNzd = val * mult;
+    const twd = finalNzd * rate;
+    return { error: false, base: val, finalNzd, twd, mult };
+  }
+
+  function handleFxCalcKey(key) {
+    const fx = state.fx;
+    const ops = '+-*/';
+    let expr = String(fx.expr || '0');
+
+    if (key === 'C') {
+      fx.expr = '0';
+      fx.justEvaluated = false;
+      return;
+    }
+
+    if (key === 'BS') {
+      fx.justEvaluated = false;
+      expr = expr.slice(0, -1);
+      fx.expr = !expr || expr === '-' ? '0' : expr;
+      return;
+    }
+
+    if (key === '=') {
+      const evaluated = evalCalcExpr(expr);
+      if (evaluated === null) {
+        showToast('算式有誤（不可除以 0）');
+        return;
+      }
+      fx.expr = formatCalcNumber(evaluated);
+      fx.justEvaluated = true;
+      return;
+    }
+
+    if (ops.includes(key)) {
+      fx.justEvaluated = false;
+      if (ops.includes(expr.slice(-1))) {
+        fx.expr = expr.slice(0, -1) + key;
+      } else if (expr.endsWith('.')) {
+        fx.expr = expr.slice(0, -1) + key;
+      } else if (expr.length < 32) {
+        fx.expr = expr + key;
+      }
+      return;
+    }
+
+    if (key === '.') {
+      if (fx.justEvaluated) {
+        fx.expr = '0.';
+        fx.justEvaluated = false;
+        return;
+      }
+      const lastSegment = expr.split(/[+\-*/]/).pop() || '';
+      if (lastSegment.includes('.')) return;
+      if (lastSegment === '') {
+        fx.expr = expr + '0.';
+      } else if (expr.length < 32) {
+        fx.expr = expr + '.';
+      }
+      return;
+    }
+
+    // Digits '0'..'9'
+    if (fx.justEvaluated) {
+      fx.expr = key;
+      fx.justEvaluated = false;
+      return;
+    }
+    if (expr === '0') {
+      fx.expr = key;
+      return;
+    }
+    const lastSeg = expr.split(/[+\-*/]/).pop() || '';
+    if (lastSeg === '0') {
+      fx.expr = expr.slice(0, -1) + key;
+      return;
+    }
+    if (expr.length < 32) {
+      fx.expr = expr + key;
+    }
   }
 
   function renderTools(root) {
-    const { finalNzd, twd } = calcFx();
+    const res = calcFx();
+    const isNzd2Twd = state.fx.direction === 'nzd2twd';
+    const hasOp = /[+\-*/]/.test(String(state.fx.expr || '').replace(/^-/, ''));
     const totalNzd = state.expenses.reduce((sum, e) => sum + (Number(e.nzd) || 0), 0);
     const totalTwd = totalNzd * state.fx.rate;
 
@@ -1402,33 +1660,89 @@
         </div>
       </article>
 
-      <!-- Currency Converter -->
+      <!-- Currency Calculator & Auto FX -->
       <article class="card">
-        <h3 class="card-title">💱 紐幣 ↔ 台幣快捷換算</h3>
-        <p class="card-subtitle" style="margin-bottom:10px;">離線可用，內建 12/26・01/01 國定假日 +15% 與刷卡 +2% 試算</p>
-        <div class="fx-grid">
+        <div class="card-header" style="margin-bottom:8px;">
           <div>
-            <label class="section-label" style="display:block; margin:0 0 4px;">紐幣 NZD</label>
-            <input type="number" step="any" id="fxNzdInput" class="input-field" value="${esc(state.fx.nzd)}" />
+            <h3 class="card-title">💱 紐幣 ↔ 台幣計算機</h3>
+            <p class="card-subtitle">支援加減乘除即時換算、自動更新匯率（離線可用）</p>
           </div>
-          <div>
-            <label class="section-label" style="display:block; margin:0 0 4px;">匯率 (1 NZD = TWD)</label>
-            <input type="number" step="0.05" id="fxRateInput" class="input-field" value="${esc(state.fx.rate)}" />
+          <button type="button" class="chip-btn" id="refreshFxBtn" ${state.fx.loading ? 'disabled' : ''}>
+            ${state.fx.loading ? '更新中…' : '🔄 更新匯率'}
+          </button>
+        </div>
+
+        <div class="fx-rate-bar">
+          <div class="fx-rate-inline">
+            <span>1 NZD =</span>
+            <input type="number" step="0.01" id="fxRateInput" class="fx-rate-input" value="${esc(state.fx.rate)}" aria-label="紐幣對台幣匯率" />
+            <span>TWD</span>
+          </div>
+          <span class="badge badge-muted" id="fxSourceBadge">${esc(state.fx.meta?.manual ? '手動匯率' : '自動同步')}</span>
+        </div>
+        <div class="fx-rate-meta">
+          <span id="fxMetaText">${esc(FxService.formatStatusText())}</span>
+        </div>
+
+        <div class="fx-calc-screen">
+          <div class="fx-calc-top">
+            <button type="button" class="fx-dir-btn" id="toggleFxDirBtn">
+              ⇄ ${isNzd2Twd ? 'NZD → TWD' : 'TWD → NZD'}
+            </button>
+            <div class="fx-calc-expr" id="fxExprText">${esc(formatCalcExprPretty(state.fx.expr))}</div>
+          </div>
+
+          <div class="fx-calc-io">
+            <div>
+              <div class="fx-calc-primary" id="fxPrimaryVal">
+                ${res.error ? '無法除以 0' : (isNzd2Twd ? `NZ$ ${res.base.toLocaleString(undefined, { maximumFractionDigits: 2 })}` : `NT$ ${Math.round(res.twd).toLocaleString()}`)}
+              </div>
+              <div class="fx-calc-sub" id="fxSubVal">
+                ${!res.error && isNzd2Twd && res.mult > 1 ? `含附加費 NZ$ ${res.finalNzd.toFixed(2)}` : (hasOp && !res.error ? '即時算式小計' : '點下方按鍵輸入金額或算式')}
+              </div>
+            </div>
+            <div class="fx-calc-converted">
+              <div class="fx-big" id="fxConvertedVal">
+                ${res.error ? '—' : (isNzd2Twd ? `NT$ ${Math.round(res.twd).toLocaleString()}` : `NZ$ ${res.finalNzd.toFixed(2)}`)}
+              </div>
+              <div class="fx-calc-split" id="fxSplitVal">
+                ${!res.error && Math.abs(res.twd) > 0 ? `2人均分 ≈ NT$ ${Math.round(res.twd / 2).toLocaleString()} / 人` : ''}
+              </div>
+            </div>
           </div>
         </div>
-        <div class="toggle-pills">
-          <button type="button" class="seg-btn ${state.fx.holiday15 ? 'active' : ''}" id="toggleHoliday15">+15% 假日附加費</button>
-          <button type="button" class="seg-btn ${state.fx.card2 ? 'active' : ''}" id="toggleCard2">+2% 刷卡手續費</button>
+
+        <div class="toggle-pills" style="margin-top:0;">
+          ${isNzd2Twd ? `
+            <button type="button" class="seg-btn ${state.fx.holiday15 ? 'active' : ''}" id="toggleHoliday15">+15% 假日費</button>
+            <button type="button" class="seg-btn ${state.fx.card2 ? 'active' : ''}" id="toggleCard2">+2% 刷卡</button>
+          ` : ''}
+          <button type="button" class="seg-btn" id="fxToExpenseBtn">➕ 帶入下方記帳</button>
         </div>
-        <div class="fx-result">
-          <div>
-            <div style="font-size:12px; color:var(--text-muted);">含附加費實付 NZD</div>
-            <div style="font-weight:700; font-size:16px;" id="fxFinalNzd">NZ$ ${finalNzd.toFixed(2)}</div>
-          </div>
-          <div style="text-align:right;">
-            <div style="font-size:12px; color:var(--text-muted);">約合台幣</div>
-            <div class="fx-big" id="fxFinalTwd">NT$ ${Math.round(twd).toLocaleString()}</div>
-          </div>
+
+        <div class="fx-keypad" id="fxKeypad" role="group" aria-label="匯率計算機按鍵">
+          <button type="button" class="fx-key fx-key-fn" data-calc="C">C</button>
+          <button type="button" class="fx-key fx-key-fn" data-calc="BS" aria-label="退格">⌫</button>
+          <button type="button" class="fx-key fx-key-op" data-calc="/">÷</button>
+          <button type="button" class="fx-key fx-key-op" data-calc="*">×</button>
+
+          <button type="button" class="fx-key" data-calc="7">7</button>
+          <button type="button" class="fx-key" data-calc="8">8</button>
+          <button type="button" class="fx-key" data-calc="9">9</button>
+          <button type="button" class="fx-key fx-key-op" data-calc="-">−</button>
+
+          <button type="button" class="fx-key" data-calc="4">4</button>
+          <button type="button" class="fx-key" data-calc="5">5</button>
+          <button type="button" class="fx-key" data-calc="6">6</button>
+          <button type="button" class="fx-key fx-key-op" data-calc="+">+</button>
+
+          <button type="button" class="fx-key" data-calc="1">1</button>
+          <button type="button" class="fx-key" data-calc="2">2</button>
+          <button type="button" class="fx-key" data-calc="3">3</button>
+          <button type="button" class="fx-key fx-key-eq" data-calc="=">=</button>
+
+          <button type="button" class="fx-key fx-key-zero" data-calc="0">0</button>
+          <button type="button" class="fx-key" data-calc=".">.</button>
         </div>
       </article>
 
@@ -1556,26 +1870,63 @@
       });
     });
 
-    const updateFxDisplay = () => {
-      const res = calcFx();
-      const nzdEl = document.getElementById('fxFinalNzd');
-      const twdEl = document.getElementById('fxFinalTwd');
-      if (nzdEl) nzdEl.textContent = `NZ$ ${res.finalNzd.toFixed(2)}`;
-      if (twdEl) twdEl.textContent = `NT$ ${Math.round(res.twd).toLocaleString()}`;
+    const updateFxCalcDisplay = () => {
+      const r = calcFx();
+      const n2t = state.fx.direction === 'nzd2twd';
+      const exprHasOp = /[+\-*/]/.test(String(state.fx.expr || '').replace(/^-/, ''));
+      const exprEl = document.getElementById('fxExprText');
+      const primEl = document.getElementById('fxPrimaryVal');
+      const subEl = document.getElementById('fxSubVal');
+      const convEl = document.getElementById('fxConvertedVal');
+      const splitEl = document.getElementById('fxSplitVal');
+      if (exprEl) exprEl.textContent = formatCalcExprPretty(state.fx.expr);
+      if (primEl) {
+        primEl.textContent = r.error
+          ? '無法除以 0'
+          : (n2t
+            ? `NZ$ ${r.base.toLocaleString(undefined, { maximumFractionDigits: 2 })}`
+            : `NT$ ${Math.round(r.twd).toLocaleString()}`);
+      }
+      if (subEl) {
+        subEl.textContent = !r.error && n2t && r.mult > 1
+          ? `含附加費 NZ$ ${r.finalNzd.toFixed(2)}`
+          : (exprHasOp && !r.error ? '即時算式小計' : '點下方按鍵輸入金額或算式');
+      }
+      if (convEl) {
+        convEl.textContent = r.error
+          ? '—'
+          : (n2t ? `NT$ ${Math.round(r.twd).toLocaleString()}` : `NZ$ ${r.finalNzd.toFixed(2)}`);
+      }
+      if (splitEl) {
+        splitEl.textContent = !r.error && Math.abs(r.twd) > 0
+          ? `2人均分 ≈ NT$ ${Math.round(r.twd / 2).toLocaleString()} / 人`
+          : '';
+      }
     };
 
-    document.getElementById('fxNzdInput')?.addEventListener('input', (e) => {
-      state.fx.nzd = e.target.value;
-      updateFxDisplay();
+    document.getElementById('refreshFxBtn')?.addEventListener('click', () => {
+      FxService.fetchLatest(true);
     });
 
     document.getElementById('fxRateInput')?.addEventListener('input', (e) => {
       const val = parseFloat(e.target.value);
       if (val > 0) {
         state.fx.rate = val;
+        state.fx.meta = { ...(state.fx.meta || {}), manual: true };
         localStorage.setItem(STORAGE_KEYS.fxRate, String(val));
-        updateFxDisplay();
+        saveJSON(STORAGE_KEYS.fxMeta, state.fx.meta);
+        const badge = document.getElementById('fxSourceBadge');
+        const metaEl = document.getElementById('fxMetaText');
+        if (badge) badge.textContent = '手動匯率';
+        if (metaEl) metaEl.textContent = FxService.formatStatusText();
+        updateFxCalcDisplay();
       }
+    });
+
+    document.getElementById('toggleFxDirBtn')?.addEventListener('click', () => {
+      state.fx.direction = state.fx.direction === 'nzd2twd' ? 'twd2nzd' : 'nzd2twd';
+      state.fx.justEvaluated = true;
+      renderTools(root);
     });
 
     document.getElementById('toggleHoliday15')?.addEventListener('click', () => {
@@ -1586,6 +1937,26 @@
     document.getElementById('toggleCard2')?.addEventListener('click', () => {
       state.fx.card2 = !state.fx.card2;
       renderTools(root);
+    });
+
+    document.getElementById('fxToExpenseBtn')?.addEventListener('click', () => {
+      const r = calcFx();
+      if (r.error || r.finalNzd <= 0) {
+        showToast('請先計算出大於 0 的金額');
+        return;
+      }
+      const nzdInput = document.getElementById('expNzd');
+      const descInput = document.getElementById('expDesc');
+      if (nzdInput) nzdInput.value = r.finalNzd.toFixed(2);
+      showToast(`已帶入 NZ$ ${r.finalNzd.toFixed(2)} 至下方記帳`);
+      descInput?.focus();
+    });
+
+    root.querySelectorAll('[data-calc]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        handleFxCalcKey(btn.dataset.calc);
+        updateFxCalcDisplay();
+      });
     });
 
     document.getElementById('expenseForm')?.addEventListener('submit', (e) => {
