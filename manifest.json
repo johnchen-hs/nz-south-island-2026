@@ -1,7 +1,7 @@
 {
   "name": "紐西蘭南島 16 天自駕",
   "short_name": "NZ 16天",
-  "description": "紐西蘭南島 16 天自駕離線行程手冊（2026/12/19 – 2027/01/03）",
+  "description": "紐西蘭南島自駕離線行程手冊",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

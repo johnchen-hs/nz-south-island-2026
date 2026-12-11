@@ -218,7 +218,7 @@
     async encryptObject(obj, password) {
       const salt = crypto.getRandomValues(new Uint8Array(16));
       const iv = crypto.getRandomValues(new Uint8Array(12));
-      const iterations = 250000;
+      const iterations = 600000;
       const key = await this.deriveKey(password, salt, iterations);
       const plaintext = new TextEncoder().encode(JSON.stringify(obj));
       const cipherBuf = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plaintext);
@@ -431,8 +431,8 @@
       if (!w) return null;
       const locCache = state.weatherCache[w.locId];
       if (!locCache || !locCache.dailyByDate) return null;
-      // Day 1 is overnight flight to Christchurch; show Day 2 landing weather if available
-      const lookupDate = dayObj.day === 1 ? '2026-12-20' : dayObj.date;
+      // Day 1 is overnight flight; show Day 2 landing weather if available
+      const lookupDate = dayObj.day === 1 ? (state.trip?.days?.[1]?.date || dayObj.date) : dayObj.date;
       const rec = locCache.dailyByDate[lookupDate];
       if (!rec) return null;
       return { ...rec, fetchedAt: locCache.fetchedAt };
@@ -697,7 +697,8 @@
     document.getElementById('appShell').classList.remove('hidden');
     const headerStatus = document.getElementById('headerStatus');
     if (headerStatus) {
-      headerStatus.textContent = `${tripData.meta.dateRange.split(' ')[0]} – 01/03 · ${navigator.onLine ? '已就緒' : '離線模式'}`;
+      const cleanRange = String(tripData.meta.dateRange || '').split('（')[0].trim();
+      headerStatus.textContent = `${cleanRange} · ${navigator.onLine ? '已就緒' : '離線模式'}`;
     }
     renderMain();
     loadBookedMenus();
@@ -717,7 +718,7 @@
     showToast('已鎖定並清除本機自動登入');
   }
 
-  const APP_VERSION = 'v12';
+  const APP_VERSION = 'v13';
 
   function registerServiceWorker() {
     const badgeText = document.getElementById('offlineText');
@@ -898,7 +899,7 @@
       <section class="trip-hero">
         <div class="hero-top">
           <div>
-            <div class="hero-kicker">South Island Road Trip · 2026–2027</div>
+            <div class="hero-kicker">South Island Road Trip</div>
             <h2 class="hero-title">${esc(trip.meta.title)}</h2>
           </div>
           <span class="hero-badge">${esc(getCountdownBadge(trip.meta))}</span>
@@ -1231,14 +1232,14 @@
         </article>
 
         <article class="card">
-          <h3 class="card-title">🛬 12/20 14:30 機場取車指引</h3>
+          <h3 class="card-title">🛬 機場取車指引</h3>
           <ol class="bullet-list" style="margin-top:8px;">
             ${c.pickupSteps.map((s) => `<li>${esc(s)}</li>`).join('')}
           </ol>
         </article>
 
         <article class="card">
-          <h3 class="card-title">🔑 01/02 21:00 前市區還車指引</h3>
+          <h3 class="card-title">🔑 市區還車指引</h3>
           <p class="card-subtitle" style="margin-bottom:8px;">${esc(c.returnAddress)}</p>
           <ol class="bullet-list">
             ${c.returnSteps.map((s) => `<li>${esc(s)}</li>`).join('')}
@@ -1562,11 +1563,12 @@
     const trip = state.trip;
     const isSouvenirsTab = state.checklistSubtab === 'souvenirs';
 
+    const clShortMap = { pretrip: '行前＆檢疫', xmas: '超市大採買', carreturn: '還車檢查' };
     const subtabBarHtml = `
       <div class="seg-scroll">
         ${trip.checklists.map((c) => `
           <button type="button" class="seg-btn ${!isSouvenirsTab && state.checklistSubtab === c.id ? 'active' : ''}" data-cl-id="${esc(c.id)}">
-            ${esc(c.title.split('（')[0].replace('行前證件、檢疫與裝備清單', '行前＆檢疫').replace('12/24 Frankton 聖誕超市大採買', '12/24 聖誕採買').replace('01/02 基督城還車檢查表', '01/02 還車檢查'))}
+            ${esc(clShortMap[c.id] || c.title.split('（')[0])}
           </button>
         `).join('')}
         <button type="button" class="seg-btn ${isSouvenirsTab ? 'active' : ''}" data-cl-id="souvenirs">
@@ -2083,7 +2085,7 @@
         <div style="display:flex; flex-direction:column; gap:10px; margin-top:10px;">
           <div>
             <label class="section-label" style="display:block; margin:0 0 4px;">租車車牌號碼</label>
-            <input type="text" class="input-field" style="min-height:40px; font-size:14px;" data-memo="plate" value="${esc(state.quickMemo.plate)}" placeholder="12/20 取車後記在這裡（繳停車費常用）" />
+            <input type="text" class="input-field" style="min-height:40px; font-size:14px;" data-memo="plate" value="${esc(state.quickMemo.plate)}" placeholder="取車後記在這裡（繳停車費常用）" />
           </div>
           <div>
             <label class="section-label" style="display:block; margin:0 0 4px;">油種備忘</label>
@@ -2091,7 +2093,7 @@
           </div>
           <div>
             <label class="section-label" style="display:block; margin:0 0 4px;">旅平險保單編號 / 急難電話</label>
-            <input type="text" class="input-field" style="min-height:40px; font-size:14px;" data-memo="insurance" value="${esc(state.quickMemo.insurance)}" placeholder="安達 / 富邦保單號與 24h 海外急難專線" />
+            <input type="text" class="input-field" style="min-height:40px; font-size:14px;" data-memo="insurance" value="${esc(state.quickMemo.insurance)}" placeholder="保單號與 24h 海外急難專線" />
           </div>
           <div>
             <label class="section-label" style="display:block; margin:0 0 4px;">其他備忘</label>
@@ -4286,28 +4288,51 @@ ${modeInstruction}${noteLine}
   }
 
   /* ---------- Password Re-Encrypt Modal (Zero-Knowledge) ---------- */
+  function evalPasswordStrength(pwd) {
+    if (!pwd) return { color: 'var(--text-muted)', text: '建議至少 10 碼以上，混合英文大小寫＋數字／符號' };
+    const hasLower = /[a-z]/.test(pwd);
+    const hasUpper = /[A-Z]/.test(pwd);
+    const hasDigit = /\d/.test(pwd);
+    const hasSym = /[^a-zA-Z0-9]/.test(pwd);
+    const types = [hasLower, hasUpper, hasDigit, hasSym].filter(Boolean).length;
+    if (pwd.length < 8 || (pwd.length <= 8 && types === 1)) {
+      return { color: 'var(--danger)', text: '🔴 密碼偏弱：容易被離線暴力猜出，建議改 10 碼以上英數混合' };
+    }
+    if (pwd.length >= 10 && types >= 3) {
+      return { color: 'var(--ok)', text: '🟢 強密碼（搭配 60 萬次 PBKDF2 + AES-256，極難破解！）' };
+    }
+    if (pwd.length >= 12 && types >= 2) {
+      return { color: 'var(--ok)', text: '🟢 強密碼（長度充足＋60 萬次 PBKDF2 保護）' };
+    }
+    return { color: 'var(--warm)', text: '🟡 中等強度：再多加幾碼英文大小寫或符號會更安全' };
+  }
+
   function openPasswordEncryptModal() {
     openModal(`
       <div class="card-header">
         <div>
           <h3 class="card-title">🔑 設定／更改解鎖密碼</h3>
-          <p class="card-subtitle">全程在您的瀏覽器本機 AES-256 加密，密碼絕不會外傳</p>
+          <p class="card-subtitle">本機 AES-256-GCM + 60 萬次 PBKDF2 加密，密碼絕不外傳</p>
         </div>
         <button type="button" class="btn btn-secondary btn-sm" id="closeModalBtn">關閉</button>
       </div>
       <div style="display:flex; flex-direction:column; gap:10px; margin-top:8px;">
-        <input type="password" id="newPwd1" class="input-field" placeholder="輸入新密碼（建議 6 碼以上英數）" autocomplete="new-password" />
+        <input type="password" id="newPwd1" class="input-field" placeholder="輸入新密碼（建議 10 碼以上大小寫英數）" autocomplete="new-password" />
+        <div id="pwdStrengthHint" style="font-size:12px; font-weight:700; color:var(--text-muted); margin-top:-4px;">
+          建議至少 10 碼以上，混合英文大小寫＋數字／符號
+        </div>
         <input type="password" id="newPwd2" class="input-field" placeholder="再次輸入新密碼確認" autocomplete="new-password" />
-        <button type="button" class="btn btn-primary" id="genEncBtn">產生加密檔 trip-data.enc.json</button>
+        <button type="button" class="btn btn-primary" id="genEncBtn">產生高強度加密檔 trip-data.enc.json</button>
         <div id="encErr" class="lock-error hidden"></div>
         <div id="encResultWrap" class="hidden" style="display:flex; flex-direction:column; gap:8px; margin-top:4px;">
           <div class="alert-box alert-info" style="margin:0;">
-            ✅ <strong>加密完成！</strong>請點下方按鈕下載 <code>trip-data.enc.json</code>（或複製內容），到 GitHub 專案頁覆蓋 <code>trip-data.enc.json</code> 並 Commit，等待約 1 分鐘即生效。
+            ✅ <strong>加密完成（60 萬次 PBKDF2 + AES-256）！</strong><br/>
+            請點下方「複製密文 JSON」，再到 GitHub 專案打開 <code>trip-data.enc.json</code> → 點右上鉛筆編輯 → 全選覆蓋貼上 → Commit，等約 1 分鐘後回 App 重新輸入新密碼解鎖即可！
           </div>
           <textarea id="encOutput" class="code-output" readonly></textarea>
           <div style="display:flex; gap:8px;">
-            <button type="button" class="btn btn-primary btn-sm" id="downloadEncBtn" style="flex:1;">⬇️ 下載 trip-data.enc.json</button>
-            <button type="button" class="btn btn-secondary btn-sm" id="copyEncBtn" style="flex:1;">📋 複製密文 JSON</button>
+            <button type="button" class="btn btn-primary btn-sm" id="copyEncBtn" style="flex:1;">📋 複製密文 JSON</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="downloadEncBtn" style="flex:1;">⬇️ 下載檔案</button>
           </div>
         </div>
       </div>
@@ -4316,14 +4341,22 @@ ${modeInstruction}${noteLine}
     document.getElementById('closeModalBtn')?.addEventListener('click', closeModal);
     let lastJsonStr = '';
 
+    document.getElementById('newPwd1')?.addEventListener('input', (e) => {
+      const hint = document.getElementById('pwdStrengthHint');
+      if (!hint) return;
+      const st = evalPasswordStrength(e.target.value);
+      hint.style.color = st.color;
+      hint.textContent = st.text;
+    });
+
     document.getElementById('genEncBtn')?.addEventListener('click', async () => {
       const p1 = document.getElementById('newPwd1').value;
       const p2 = document.getElementById('newPwd2').value;
       const errEl = document.getElementById('encErr');
       errEl.classList.add('hidden');
 
-      if (!p1 || p1.length < 4) {
-        errEl.textContent = '請輸入至少 4 碼以上的密碼（建議 6–12 碼英數混合）。';
+      if (!p1 || p1.length < 6) {
+        errEl.textContent = '請輸入至少 6 碼以上的密碼（強烈建議 10 碼以上英數混合）。';
         errEl.classList.remove('hidden');
         return;
       }
@@ -4335,19 +4368,19 @@ ${modeInstruction}${noteLine}
 
       const btn = document.getElementById('genEncBtn');
       btn.disabled = true;
-      btn.textContent = '本機 AES-256 加密中…';
+      btn.textContent = '本機 60 萬次 PBKDF2 + AES-256 加密中…';
       try {
         const encrypted = await CryptoVault.encryptObject(state.trip, p1);
         lastJsonStr = JSON.stringify(encrypted, null, 2);
         document.getElementById('encOutput').value = lastJsonStr;
         document.getElementById('encResultWrap').classList.remove('hidden');
-        showToast('加密檔產生成功！');
+        showToast('高強度加密檔產生成功！');
       } catch (err) {
         errEl.textContent = '加密失敗：' + (err.message || err);
         errEl.classList.remove('hidden');
       } finally {
         btn.disabled = false;
-        btn.textContent = '產生加密檔 trip-data.enc.json';
+        btn.textContent = '產生高強度加密檔 trip-data.enc.json';
       }
     });
 
