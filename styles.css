@@ -2050,4 +2050,213 @@ a {
   margin-bottom: 8px;
 }
 
+/* ---------- Interactive Menu Ordering & Waiter Card ---------- */
+.menu-dish-card.selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1.5px var(--accent-soft), var(--shadow-sm);
+}
+
+.menu-order-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+}
+
+.order-add-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(10, 123, 140, 0.32);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.order-add-btn:active {
+  transform: scale(0.96);
+}
+
+.order-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.order-step-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: none;
+  background: rgba(255, 255, 255, 0.2);
+  color: #FFFFFF;
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: manipulation;
+}
+
+.order-step-qty {
+  min-width: 26px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.order-float-bar {
+  position: sticky;
+  bottom: -14px;
+  margin: 10px -8px -10px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: var(--hero-grad);
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  box-shadow: 0 8px 24px rgba(10, 32, 42, 0.34);
+  z-index: 10;
+}
+
+.order-float-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.order-float-title {
+  font-size: 13.5px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.order-float-sub {
+  font-size: 11.5px;
+  opacity: 0.88;
+  font-variant-numeric: tabular-nums;
+}
+
+.order-float-btn {
+  flex-shrink: 0;
+  padding: 9px 13px;
+  border-radius: 11px;
+  border: none;
+  background: #FFFFFF;
+  color: #0A5E6C;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+/* Waiter-Facing High-Contrast English Order Card */
+.waiter-card {
+  background: #FFFFFF;
+  color: #102028;
+  border: 2px solid var(--accent);
+  border-radius: 18px;
+  padding: 18px 16px;
+  box-shadow: var(--shadow-md);
+}
+
+.waiter-greeting {
+  font-size: 20px;
+  font-weight: 800;
+  color: #0A5E6C;
+  margin: 0 0 2px;
+  line-height: 1.25;
+}
+
+.waiter-sub {
+  font-size: 13px;
+  color: #546A75;
+  margin: 0 0 14px;
+  padding-bottom: 10px;
+  border-bottom: 1.5px solid #E2ECEB;
+}
+
+.waiter-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.waiter-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding-bottom: 10px;
+  border-bottom: 1px dashed #DCE7E6;
+}
+
+.waiter-item:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.waiter-qty {
+  flex-shrink: 0;
+  min-width: 38px;
+  height: 32px;
+  border-radius: 10px;
+  background: #0A7B8C;
+  color: #FFFFFF;
+  font-size: 16px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.waiter-en {
+  font-size: 18px;
+  font-weight: 800;
+  color: #0F232C;
+  line-height: 1.3;
+}
+
+.waiter-zh {
+  font-size: 12.5px;
+  color: #607884;
+  margin-top: 2px;
+}
+
+.waiter-notes-box {
+  margin-top: 14px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  background: #F1F8F7;
+  border-left: 4px solid #0A7B8C;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #153540;
+  line-height: 1.5;
+}
+
+.order-expense-box {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
 

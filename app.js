@@ -23,7 +23,8 @@
     geminiKey: 'nz2026_gemini_key_local_v1',
     geminiModel: 'nz2026_gemini_model_v1',
     menuHistory: 'nz2026_menu_history_v1',
-    historyLog: 'nz2026_history_guide_log_v1'
+    historyLog: 'nz2026_history_guide_log_v1',
+    orderCarts: 'nz2026_order_carts_v1'
   };
 
   const state = {
@@ -93,6 +94,15 @@
       key: '',
       sectionFilter: 'all',
       holiday15: false
+    },
+    orderCarts: loadJSON(STORAGE_KEYS.orderCarts, {}),
+    waiterNotes: {
+      share: true,
+      medRare: false,
+      water: false,
+      lessSpicy: false,
+      noNuts: false,
+      custom: ''
     },
     souvenirs: null,
     souvenirFilter: 'all'
@@ -690,7 +700,7 @@
     showToast('已鎖定並清除本機自動登入');
   }
 
-  const APP_VERSION = 'v9';
+  const APP_VERSION = 'v10';
 
   function registerServiceWorker() {
     const badgeText = document.getElementById('offlineText');
@@ -2603,13 +2613,390 @@ ${modeInstruction}${noteLine}
     return '';
   }
 
+  /* ---------- Interactive Menu Order Cart & Waiter English Card ---------- */
+  let activeMenuItemLookup = {};
+  let activeMenuComboLookup = [];
+
+  function extractUnitNzd(item) {
+    if (!item) return 0;
+    if (typeof item.nzdValue === 'number' && Number.isFinite(item.nzdValue)) return item.nzdValue;
+    if (Array.isArray(item.nzdRange) && typeof item.nzdRange[0] === 'number') return item.nzdRange[0];
+    const str = String(item.priceNzd || item.price || '');
+    const m = str.match(/(\d+(?:\.\d+)?)/);
+    if (m) {
+      const n = Number(m[1]);
+      if (Number.isFinite(n) && n > 0 && n < 5000) return n;
+    }
+    return 0;
+  }
+
+  function getOrderCart(cartKey) {
+    if (!cartKey) return [];
+    const list = state.orderCarts[cartKey];
+    return Array.isArray(list) ? list : [];
+  }
+
+  function getCartQty(cartKey, dishId) {
+    const found = getOrderCart(cartKey).find((i) => i.id === dishId);
+    return found ? found.qty : 0;
+  }
+
+  function setCartItemDelta(cartKey, itemObj, delta) {
+    if (!cartKey || !itemObj || !itemObj.id) return;
+    const list = getOrderCart(cartKey).slice();
+    const idx = list.findIndex((i) => i.id === itemObj.id);
+    if (idx >= 0) {
+      const nextQty = list[idx].qty + delta;
+      if (nextQty <= 0) list.splice(idx, 1);
+      else list[idx] = { ...list[idx], qty: nextQty };
+    } else if (delta > 0) {
+      list.push({
+        id: itemObj.id,
+        enName: itemObj.enName || itemObj.zhName || '',
+        zhName: itemObj.zhName || itemObj.enName || '',
+        unitNzd: itemObj.unitNzd || 0,
+        priceLabel: itemObj.priceLabel || '',
+        qty: delta
+      });
+    }
+    state.orderCarts[cartKey] = list;
+    saveJSON(STORAGE_KEYS.orderCarts, state.orderCarts);
+  }
+
+  function addComboToCart(cartKey, combo) {
+    if (!cartKey || !combo || !Array.isArray(combo.picks)) return;
+    combo.picks.forEach((p) => {
+      const id = p.enName || p.zhName;
+      if (!id) return;
+      setCartItemDelta(cartKey, {
+        id,
+        enName: p.enName || p.zhName,
+        zhName: p.zhName || p.enName,
+        unitNzd: extractUnitNzd(p),
+        priceLabel: p.price || (typeof p.nzdValue === 'number' ? `NZ$${p.nzdValue}` : '')
+      }, 1);
+    });
+    showToast(`已將「${combo.name || '推薦組合'}」加入點餐單`);
+  }
+
+  function clearOrderCart(cartKey) {
+    if (!cartKey) return;
+    state.orderCarts[cartKey] = [];
+    saveJSON(STORAGE_KEYS.orderCarts, state.orderCarts);
+  }
+
+  function calcCartTotals(cartKey, holiday15) {
+    const list = getOrderCart(cartKey);
+    const totalQty = list.reduce((s, i) => s + (i.qty || 0), 0);
+    const baseNzd = list.reduce((s, i) => s + (i.unitNzd || 0) * (i.qty || 0), 0);
+    const hasUnknownPrice = list.some((i) => !(i.unitNzd > 0));
+    const mult = holiday15 ? 1.15 : 1;
+    const finalNzd = Math.round(baseNzd * mult * 100) / 100;
+    const twd = Math.round(finalNzd * (state.fx.rate || 17.9));
+    return { list, totalQty, baseNzd, finalNzd, twd, hasUnknownPrice };
+  }
+
+  function renderOrderFloatingBar(cartKey, holiday15) {
+    const { totalQty, finalNzd, twd, hasUnknownPrice } = calcCartTotals(cartKey, holiday15);
+    if (!totalQty) return '';
+    const priceText = finalNzd > 0
+      ? `約 NZ$${finalNzd.toFixed(1)}（NT$${twd.toLocaleString()}${holiday15 ? ' 含假日費' : ''}${hasUnknownPrice ? '＋時價' : ''}）`
+      : '含時價品項 · 點擊檢視原文點餐單';
+    return `
+      <div class="order-float-bar">
+        <div class="order-float-info">
+          <div class="order-float-title">🛒 已選 ${totalQty} 道菜</div>
+          <div class="order-float-sub">${esc(priceText)}</div>
+        </div>
+        <button type="button" class="order-float-btn" id="openWaiterOrderBtn">🗣️ 給店員看／記帳</button>
+      </div>
+    `;
+  }
+
+  function bindMenuOrderEvents(container, cartKey, onUpdate, onOpenWaiter) {
+    if (!container || !cartKey) return;
+    container.querySelectorAll('[data-cart-add]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const item = activeMenuItemLookup[btn.dataset.cartAdd];
+        if (!item) return;
+        setCartItemDelta(cartKey, item, 1);
+        onUpdate();
+      });
+    });
+    container.querySelectorAll('[data-cart-inc]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const item = activeMenuItemLookup[btn.dataset.cartInc];
+        if (!item) return;
+        setCartItemDelta(cartKey, item, 1);
+        onUpdate();
+      });
+    });
+    container.querySelectorAll('[data-cart-dec]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const item = activeMenuItemLookup[btn.dataset.cartDec];
+        if (!item) return;
+        setCartItemDelta(cartKey, item, -1);
+        onUpdate();
+      });
+    });
+    container.querySelectorAll('[data-cart-combo]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const combo = activeMenuComboLookup[Number(btn.dataset.cartCombo)];
+        if (!combo) return;
+        addComboToCart(cartKey, combo);
+        onUpdate();
+      });
+    });
+    container.querySelector('#openWaiterOrderBtn')?.addEventListener('click', onOpenWaiter);
+  }
+
+  const WAITER_NOTE_OPTIONS = [
+    { key: 'share', zh: '🍽️ 一起分享', en: "We'll share everything, please." },
+    { key: 'medRare', zh: '🥩 五分熟', en: 'Medium-Rare for steak / lamb / venison, please.' },
+    { key: 'water', zh: '💧 要免費水', en: 'Could we also have some tap water, please?' },
+    { key: 'lessSpicy', zh: '🌶️ 微辣/醬另放', en: 'Less spicy / spicy sauce on the side if possible, please.' },
+    { key: 'noNuts', zh: '🥜 不要堅果', en: 'No nuts, please.' }
+  ];
+
+  function buildWaiterEnglishText(cartList, notesObj) {
+    const lines = ['Hi! We would like to order (for 2 people):', ''];
+    cartList.forEach((item) => {
+      lines.push(`- ${item.qty} × ${item.enName || item.zhName}`);
+    });
+    const activeNotes = WAITER_NOTE_OPTIONS
+      .filter((opt) => notesObj[opt.key])
+      .map((opt) => opt.en);
+    if (notesObj.custom && notesObj.custom.trim()) {
+      activeNotes.push(notesObj.custom.trim());
+    }
+    if (activeNotes.length) {
+      lines.push('');
+      lines.push('Notes:');
+      activeNotes.forEach((n) => lines.push(`• ${n}`));
+    }
+    lines.push('');
+    lines.push('Thank you!');
+    return lines.join('\n');
+  }
+
+  function openWaiterOrderModal(ctx, preserveScroll = false) {
+    const prevScroll = preserveScroll ? (document.getElementById('modalCard')?.scrollTop || 0) : 0;
+    const { cartKey, restaurantName, onBack } = ctx;
+    const totals = calcCartTotals(cartKey, ctx.holiday15);
+
+    if (!totals.list.length) {
+      showToast('點餐單目前是空的');
+      if (typeof onBack === 'function') onBack();
+      return;
+    }
+
+    const wn = state.waiterNotes;
+    const activeEnNotes = [
+      ...WAITER_NOTE_OPTIONS.filter((opt) => wn[opt.key]).map((opt) => opt.en),
+      ...(wn.custom && wn.custom.trim() ? [wn.custom.trim()] : [])
+    ];
+    const defaultExpDesc = `${restaurantName || '紐西蘭餐廳'} 用餐（${totals.totalQty}道）`;
+    const defaultExpNzd = totals.finalNzd > 0 ? totals.finalNzd.toFixed(2) : '';
+
+    openModal(`
+      <div class="card-header" style="margin-bottom:8px;">
+        <div>
+          <h3 class="card-title">🗣️ 給店員看・英文原文點餐卡</h3>
+          <p class="card-subtitle">直接把螢幕轉給店員看就能點餐 · 下方支援一鍵記帳</p>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" id="waiterBackBtn">← 返回</button>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:11px;">
+        <!-- High-Contrast Waiter Card -->
+        <div class="waiter-card">
+          <div class="waiter-greeting">Hi! We'd like to order:</div>
+          <div class="waiter-sub">For 2 people · ${totals.totalQty} ${totals.totalQty > 1 ? 'items' : 'item'}</div>
+          <div class="waiter-list">
+            ${totals.list.map((item) => `
+              <div class="waiter-item">
+                <span class="waiter-qty">${item.qty}×</span>
+                <div style="min-width:0; flex:1;">
+                  <div class="waiter-en">${esc(item.enName || item.zhName)}</div>
+                  ${item.zhName && item.zhName !== item.enName ? `<div class="waiter-zh">${esc(item.zhName)}${item.unitNzd > 0 ? ` · NZ$${(item.unitNzd * item.qty).toFixed(1)}` : (item.priceLabel ? ` · ${esc(item.priceLabel)}` : '')}</div>` : ''}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+          ${activeEnNotes.length ? `
+            <div class="waiter-notes-box">
+              ${activeEnNotes.map((n) => `<div>• ${esc(n)}</div>`).join('')}
+            </div>
+          ` : ''}
+        </div>
+
+        <!-- Quick English Request Chips (for user) -->
+        <div>
+          <div class="section-label" style="margin:0 0 6px;">快速加上英文備註（會顯示在上方點餐卡）</div>
+          <div style="display:flex; flex-wrap:wrap; gap:6px;">
+            ${WAITER_NOTE_OPTIONS.map((opt) => `
+              <button type="button" class="seg-btn ${wn[opt.key] ? 'active' : ''}" data-wn-toggle="${opt.key}" style="padding:5px 10px; font-size:12px;">
+                ${esc(opt.zh)}
+              </button>
+            `).join('')}
+          </div>
+          <input type="text" id="waiterCustomNoteInput" class="input-field" style="min-height:38px; font-size:13.5px; margin-top:7px;"
+                 value="${esc(wn.custom || '')}" placeholder="自訂英文備註（例：No coriander, please.）" />
+        </div>
+
+        <!-- Quick Quantity Adjust -->
+        <details style="border-radius:12px; background:var(--surface-subtle); padding:9px 11px;">
+          <summary style="cursor:pointer; font-size:13px; font-weight:700; color:var(--text-secondary);">
+            ✏️ 調整份數或刪除品項（共 ${totals.totalQty} 道）
+          </summary>
+          <div style="margin-top:8px; display:flex; flex-direction:column; gap:7px;">
+            ${totals.list.map((item, idx) => `
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:13px;">
+                <div style="min-width:0; flex:1;">
+                  <strong>${esc(item.zhName || item.enName)}</strong>
+                  <div style="font-size:11.5px; color:var(--text-muted);">${esc(item.enName)}</div>
+                </div>
+                <div class="order-stepper">
+                  <button type="button" class="order-step-btn" data-w-dec="${idx}" aria-label="減少">−</button>
+                  <span class="order-step-qty">${item.qty}</span>
+                  <button type="button" class="order-step-btn" data-w-inc="${idx}" aria-label="增加">＋</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </details>
+
+        <!-- Copy English Order -->
+        <button type="button" class="btn btn-secondary btn-sm" id="copyWaiterEnBtn">
+          📋 複製純英文點餐文字
+        </button>
+
+        <!-- One-Tap Expense Logger -->
+        <div class="order-expense-box">
+          <div style="display:flex; align-items:baseline; justify-content:space-between; gap:8px;">
+            <strong style="font-size:14px; color:var(--accent);">🧾 一鍵存入旅途記帳</strong>
+            <span style="font-size:12.5px; font-weight:700; color:var(--text);">
+              ${totals.finalNzd > 0 ? `約 NT$${totals.twd.toLocaleString()}（每人 NT$${Math.round(totals.twd / 2).toLocaleString()}）` : '請填實付 NZD'}
+            </span>
+          </div>
+          <label class="checkbox-row" style="padding:0; font-size:12.5px;">
+            <input type="checkbox" id="waiterHolidayCb" ${ctx.holiday15 ? 'checked' : ''} />
+            <span>含 +15% 假日附加費（目前匯率 ${esc(state.fx.rate)}）</span>
+          </label>
+          <div style="display:grid; grid-template-columns: 0.9fr 1.3fr; gap:7px;">
+            <input type="number" step="any" id="waiterExpNzd" class="input-field" style="min-height:40px; font-size:14px;"
+                   value="${esc(defaultExpNzd)}" placeholder="實付 NZD（可改含酒水）" />
+            <input type="text" id="waiterExpDesc" class="input-field" style="min-height:40px; font-size:14px;"
+                   value="${esc(defaultExpDesc)}" placeholder="記帳項目名稱" />
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" id="recordOrderExpenseBtn">
+            🧾 一鍵記帳（同步至「工具」記帳本）
+          </button>
+        </div>
+
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="btn btn-secondary btn-sm" id="waiterBackBottomBtn" style="flex:1;">← 返回加點</button>
+          <button type="button" class="btn btn-danger btn-sm" id="clearWaiterCartBtn" style="flex:1;">🗑️ 清空點餐單</button>
+        </div>
+      </div>
+    `);
+
+    const card = document.getElementById('modalCard');
+    if (card) card.scrollTop = prevScroll;
+
+    const goBack = () => {
+      if (typeof onBack === 'function') onBack();
+      else closeModal();
+    };
+    document.getElementById('waiterBackBtn')?.addEventListener('click', goBack);
+    document.getElementById('waiterBackBottomBtn')?.addEventListener('click', goBack);
+
+    card?.querySelectorAll('[data-wn-toggle]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const k = btn.dataset.wnToggle;
+        wn[k] = !wn[k];
+        openWaiterOrderModal(ctx, true);
+      });
+    });
+
+    document.getElementById('waiterCustomNoteInput')?.addEventListener('input', (e) => {
+      wn.custom = e.target.value;
+    });
+    document.getElementById('waiterCustomNoteInput')?.addEventListener('change', () => {
+      openWaiterOrderModal(ctx, true);
+    });
+
+    card?.querySelectorAll('[data-w-dec]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const item = totals.list[Number(btn.dataset.wDec)];
+        if (item) {
+          setCartItemDelta(cartKey, item, -1);
+          openWaiterOrderModal(ctx, true);
+        }
+      });
+    });
+
+    card?.querySelectorAll('[data-w-inc]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const item = totals.list[Number(btn.dataset.wInc)];
+        if (item) {
+          setCartItemDelta(cartKey, item, 1);
+          openWaiterOrderModal(ctx, true);
+        }
+      });
+    });
+
+    document.getElementById('copyWaiterEnBtn')?.addEventListener('click', () => {
+      copyText(buildWaiterEnglishText(totals.list, wn), '英文點餐文字');
+    });
+
+    document.getElementById('waiterHolidayCb')?.addEventListener('change', (e) => {
+      ctx.holiday15 = e.target.checked;
+      openWaiterOrderModal(ctx, true);
+    });
+
+    document.getElementById('recordOrderExpenseBtn')?.addEventListener('click', () => {
+      const nzdVal = parseFloat(document.getElementById('waiterExpNzd')?.value);
+      const descVal = (document.getElementById('waiterExpDesc')?.value || '').trim() || defaultExpDesc;
+      if (!nzdVal || nzdVal <= 0) {
+        showToast('請輸入大於 0 的實付 NZD 金額');
+        document.getElementById('waiterExpNzd')?.focus();
+        return;
+      }
+      state.expenses.push({
+        id: `e_${Date.now()}`,
+        nzd: nzdVal,
+        desc: descVal,
+        date: new Date().toLocaleDateString('zh-TW', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+      });
+      saveJSON(STORAGE_KEYS.expenses, state.expenses);
+      if (state.activeTab === 'tools') renderMain();
+      const twdEst = Math.round(nzdVal * (state.fx.rate || 17.9));
+      showToast(`✅ 已記帳：${descVal} NZ$${nzdVal.toFixed(2)}（≈ NT$${twdEst.toLocaleString()}）`);
+      const btn = document.getElementById('recordOrderExpenseBtn');
+      if (btn) btn.textContent = '✅ 已存入記帳本（可再次記帳）';
+    });
+
+    document.getElementById('clearWaiterCartBtn')?.addEventListener('click', () => {
+      clearOrderCart(cartKey);
+      showToast('已清空這家餐廳的點餐單');
+      goBack();
+    });
+  }
+
   function renderMenuData(data, opts = {}) {
     const fxRate = opts.fxRate || 0;
     const holiday15 = !!opts.holiday15;
     const mult = holiday15 ? 1.15 : 1;
     const sectionFilter = opts.sectionFilter || 'all';
+    const cartKey = opts.cartKey || '';
     const highlightWords = ['招牌', '必點', '推薦', '米其林', '生食', '微辣', '辣'];
     let html = '';
+
+    if (cartKey) {
+      activeMenuItemLookup = {};
+      activeMenuComboLookup = [];
+    }
 
     const showSummary = sectionFilter === 'all' || sectionFilter === 'combos';
     const showCombos = (sectionFilter === 'all' || sectionFilter === 'combos') && Array.isArray(data.combos) && data.combos.length;
@@ -2630,7 +3017,8 @@ ${modeInstruction}${noteLine}
           <span style="font-size:11.5px; opacity:0.75;">${data.combos.length} 套</span>
         </div>
         <div class="menu-combo-list">
-          ${data.combos.map((c) => {
+          ${data.combos.map((c, cIdx) => {
+            if (cartKey) activeMenuComboLookup[cIdx] = c;
             let totalStr = c.totalPrice || '';
             if (!totalStr && typeof c.totalNzd === 'number' && fxRate) {
               const finalNzd = Math.round(c.totalNzd * mult * 10) / 10;
@@ -2665,6 +3053,11 @@ ${modeInstruction}${noteLine}
                 }).join('')}
               </div>
               ${c.reason ? `<div class="menu-combo-reason">💡 ${esc(c.reason)}</div>` : ''}
+              ${cartKey && Array.isArray(c.picks) && c.picks.length ? `
+                <div style="margin-top:9px; display:flex; justify-content:flex-end;">
+                  <button type="button" class="order-add-btn" data-cart-combo="${cIdx}">🛒 整套加入點餐單</button>
+                </div>
+              ` : ''}
             </div>
           `;
           }).join('')}
@@ -2676,6 +3069,7 @@ ${modeInstruction}${noteLine}
       .map((sec, idx) => ({ sec, idx }))
       .filter(({ idx }) => sectionFilter === 'all' || sectionFilter === `sec_${idx}`);
 
+    let dishSeq = 0;
     html += sectionsToRender.map(({ sec }) => `
       <div class="menu-section-head">
         <span>${esc(sec.title || '品項')}</span>
@@ -2686,8 +3080,20 @@ ${modeInstruction}${noteLine}
           const twdStr = computeDynamicTwd(item, fxRate, holiday15);
           const hasPrice = !!(item.priceNzd || twdStr);
           const tags = Array.isArray(item.tags) ? item.tags.filter(Boolean) : [];
+          const dishId = item.enName || item.zhName || `dish_${dishSeq}`;
+          const lookupKey = `d_${dishSeq++}`;
+          const qty = cartKey ? getCartQty(cartKey, dishId) : 0;
+          if (cartKey) {
+            activeMenuItemLookup[lookupKey] = {
+              id: dishId,
+              enName: item.enName || item.zhName || '',
+              zhName: item.zhName || item.enName || '',
+              unitNzd: extractUnitNzd(item),
+              priceLabel: item.priceNzd || ''
+            };
+          }
           return `
-            <div class="menu-dish-card">
+            <div class="menu-dish-card ${qty > 0 ? 'selected' : ''}">
               <div class="menu-dish-top">
                 <div class="menu-dish-titles">
                   <div class="menu-dish-zh">${esc(item.zhName || item.enName || '')}</div>
@@ -2709,6 +3115,22 @@ ${modeInstruction}${noteLine}
                 </div>
               ` : ''}
               ${item.desc ? `<div class="menu-dish-desc">${esc(item.desc)}</div>` : ''}
+              ${cartKey ? `
+                <div class="menu-order-row">
+                  <span style="font-size:11.5px; color:${qty > 0 ? 'var(--accent)' : 'var(--text-muted)'}; font-weight:${qty > 0 ? '700' : '500'};">
+                    ${qty > 0 ? '✓ 已加入英文點餐單' : '點右側加入點餐單'}
+                  </span>
+                  ${qty > 0 ? `
+                    <div class="order-stepper">
+                      <button type="button" class="order-step-btn" data-cart-dec="${lookupKey}" aria-label="減少份數">−</button>
+                      <span class="order-step-qty">${qty}</span>
+                      <button type="button" class="order-step-btn" data-cart-inc="${lookupKey}" aria-label="增加份數">＋</button>
+                    </div>
+                  ` : `
+                    <button type="button" class="order-add-btn" data-cart-add="${lookupKey}">＋ 點餐</button>
+                  `}
+                </div>
+              ` : ''}
             </div>
           `;
         }).join('')}
@@ -2718,12 +3140,12 @@ ${modeInstruction}${noteLine}
     return html;
   }
 
-  function renderMenuOutput(rawText) {
+  function renderMenuOutput(rawText, opts = {}) {
     const data = parseMenuJson(rawText);
     if (!data) {
       return renderSimpleMarkdown(rawText);
     }
-    return renderMenuData(data);
+    return renderMenuData(data, opts);
   }
 
   function openBookedMenuModal(restaurantKey, resetState = true) {
@@ -2734,8 +3156,10 @@ ${modeInstruction}${noteLine}
       return;
     }
 
+    const prevScroll = resetState ? 0 : (document.getElementById('modalCard')?.scrollTop || 0);
     const tripRest = state.trip?.restaurants?.find((r) => r.name === restaurantKey);
     const bookingTime = tripRest?.bookingTime || '';
+    const cartKey = `booked:${restaurantKey}`;
 
     if (resetState || state.bookedMenuView.key !== restaurantKey) {
       const isPublicHoliday = bookingTime.includes('12/26') || bookingTime.includes('01/01');
@@ -2755,6 +3179,7 @@ ${modeInstruction}${noteLine}
         label: String(sec.title || `分類 ${idx + 1}`).split('(')[0].trim()
       }))
     ];
+    const cartTotals = calcCartTotals(cartKey, view.holiday15);
 
     openModal(`
       <div class="card-header" style="margin-bottom:8px;">
@@ -2772,7 +3197,7 @@ ${modeInstruction}${noteLine}
 
       <div style="display:flex; flex-direction:column; gap:10px;">
         <div class="alert-box alert-info" style="margin:0; font-size:12.5px;">
-          📌 <strong>參考菜單（離線可讀）：</strong>${esc(entry.sourceNote || '整理自官網與近期菜單，實際菜色與價格請以現場季節菜單為準。')}
+          📌 <strong>參考菜單（可先勾選想吃的菜）：</strong>${esc(entry.sourceNote || '整理自官網與近期菜單，實際菜色與價格請以現場季節菜單為準。')}
         </div>
 
         <div class="booked-menu-toolbar">
@@ -2795,20 +3220,23 @@ ${modeInstruction}${noteLine}
           ${renderMenuData(entry, {
             fxRate: state.fx.rate,
             holiday15: view.holiday15,
-            sectionFilter: view.sectionFilter
+            sectionFilter: view.sectionFilter,
+            cartKey
           })}
         </div>
 
-        <div class="booked-menu-footer-cta">
-          <button type="button" class="btn btn-primary btn-sm" id="jumpToLiveTranslateBtn">
+        <div class="booked-menu-footer-cta" style="${cartTotals.totalQty ? 'padding-bottom:14px;' : ''}">
+          <button type="button" class="btn btn-secondary btn-sm" id="jumpToLiveTranslateBtn">
             📸 現場菜單有換季或新菜？點此拍照即時翻譯
           </button>
         </div>
+
+        ${renderOrderFloatingBar(cartKey, view.holiday15)}
       </div>
     `);
 
     const card = document.getElementById('modalCard');
-    if (resetState && card) card.scrollTop = 0;
+    if (card) card.scrollTop = prevScroll;
 
     document.getElementById('closeModalBtn')?.addEventListener('click', closeModal);
 
@@ -2831,6 +3259,18 @@ ${modeInstruction}${noteLine}
     document.getElementById('jumpToLiveTranslateBtn')?.addEventListener('click', () => {
       openMenuTranslatorModal();
     });
+
+    bindMenuOrderEvents(
+      card,
+      cartKey,
+      () => openBookedMenuModal(restaurantKey, false),
+      () => openWaiterOrderModal({
+        cartKey,
+        restaurantName: restaurantKey,
+        holiday15: view.holiday15,
+        onBack: () => openBookedMenuModal(restaurantKey, false)
+      })
+    );
   }
 
   function formatMenuPlainText(rawText) {
@@ -2904,8 +3344,10 @@ ${modeInstruction}${noteLine}
     return html;
   }
 
-  function openMenuTranslatorModal() {
+  function openMenuTranslatorModal(preserveScroll = false) {
+    const prevScroll = preserveScroll === true ? (document.getElementById('modalCard')?.scrollTop || 0) : 0;
     const m = state.menu;
+    const aiCartKey = 'ai_current';
     const modes = [
       { id: 'translate', label: '🍽️ 菜單翻譯＋台幣' },
       { id: 'recommend', label: '👫 2人點餐推薦' },
@@ -3000,10 +3442,10 @@ ${modeInstruction}${noteLine}
         ${m.resultText ? `
           <div class="menu-result-box">
             <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid var(--border);">
-              <strong style="color:var(--accent); font-size:13.5px;">✨ 翻譯結果</strong>
+              <strong style="color:var(--accent); font-size:13.5px;">✨ 翻譯結果（可勾選點餐）</strong>
               <button type="button" class="chip-btn" id="copyMenuResultBtn">📋 複製結果</button>
             </div>
-            ${renderMenuOutput(m.resultText)}
+            ${renderMenuOutput(m.resultText, { fxRate: state.fx.rate, holiday15: m.holiday15, cartKey: aiCartKey })}
           </div>
         ` : ''}
 
@@ -3028,21 +3470,25 @@ ${modeInstruction}${noteLine}
             </div>
           </details>
         ` : ''}
+
+        ${m.resultText ? renderOrderFloatingBar(aiCartKey, m.holiday15) : ''}
       </div>
     `);
 
     const card = document.getElementById('modalCard');
+    if (card) card.scrollTop = prevScroll;
     document.getElementById('closeModalBtn')?.addEventListener('click', closeModal);
 
     card.querySelectorAll('[data-menu-mode]').forEach((btn) => {
       btn.addEventListener('click', () => {
         m.mode = btn.dataset.menuMode;
-        openMenuTranslatorModal();
+        openMenuTranslatorModal(true);
       });
     });
 
     document.getElementById('menuHolidayCb')?.addEventListener('change', (e) => {
       m.holiday15 = e.target.checked;
+      if (m.resultText) openMenuTranslatorModal(true);
     });
 
     document.getElementById('menuExtraInput')?.addEventListener('input', (e) => {
@@ -3067,7 +3513,7 @@ ${modeInstruction}${noteLine}
           m.errorText = err.message || '照片處理失敗';
         }
       }
-      openMenuTranslatorModal();
+      openMenuTranslatorModal(false);
     };
 
     document.getElementById('menuCamInput')?.addEventListener('change', (e) => handleFiles(e.target.files));
@@ -3076,7 +3522,7 @@ ${modeInstruction}${noteLine}
     card.querySelectorAll('[data-del-photo]').forEach((btn) => {
       btn.addEventListener('click', () => {
         m.photos.splice(Number(btn.dataset.delPhoto), 1);
-        openMenuTranslatorModal();
+        openMenuTranslatorModal(true);
       });
     });
 
@@ -3086,28 +3532,29 @@ ${modeInstruction}${noteLine}
       state.geminiKey = val;
       localStorage.setItem(STORAGE_KEYS.geminiKey, val);
       showToast('已儲存 API Key 至本機！');
-      openMenuTranslatorModal();
+      openMenuTranslatorModal(false);
     });
 
     document.getElementById('runMenuTranslateBtn')?.addEventListener('click', async () => {
       if (!m.photos.length) {
         m.errorText = '請先拍照或從相簿選擇至少 1 張菜單照片！';
-        openMenuTranslatorModal();
+        openMenuTranslatorModal(false);
         return;
       }
       if (!navigator.onLine) {
         m.errorText = '目前處於離線狀態，無法呼叫 Gemini API（請待有訊號或連上餐廳 Wi-Fi 後再試）。';
-        openMenuTranslatorModal();
+        openMenuTranslatorModal(false);
         return;
       }
       m.loading = true;
       m.errorText = '';
-      openMenuTranslatorModal();
+      openMenuTranslatorModal(false);
 
       try {
         const prompt = buildMenuJsonPrompt(m.mode, m.extraNote, state.fx.rate, m.holiday15);
         const text = await callGeminiMenuApi(state.geminiKey, state.geminiModel, prompt, m.photos, true);
         m.resultText = text;
+        clearOrderCart(aiCartKey);
         const modeTitleMap = { translate: '菜單翻譯', recommend: '2人點餐推薦', wine: '酒單解說' };
         const label = m.extraNote.trim() ? `${modeTitleMap[m.mode]} · ${m.extraNote.trim().slice(0, 14)}` : modeTitleMap[m.mode];
         m.history.unshift({
@@ -3122,7 +3569,7 @@ ${modeInstruction}${noteLine}
         m.errorText = err.message || '翻譯失敗，請稍後再試。';
       } finally {
         m.loading = false;
-        openMenuTranslatorModal();
+        openMenuTranslatorModal(false);
       }
     });
 
@@ -3138,13 +3585,31 @@ ${modeInstruction}${noteLine}
       copyText(formatMenuPlainText(m.resultText), '菜單翻譯結果');
     });
 
+    if (m.resultText) {
+      const curDay = state.trip?.days?.[state.activeDayIndex];
+      const cityLabel = curDay ? String(curDay.city || '').replace(/（.*?）/g, '').trim() : '';
+      const defaultRestName = cityLabel ? `${cityLabel}餐廳` : '紐西蘭餐廳';
+      bindMenuOrderEvents(
+        card,
+        aiCartKey,
+        () => openMenuTranslatorModal(true),
+        () => openWaiterOrderModal({
+          cartKey: aiCartKey,
+          restaurantName: defaultRestName,
+          holiday15: m.holiday15,
+          onBack: () => openMenuTranslatorModal(true)
+        })
+      );
+    }
+
     card.querySelectorAll('[data-load-hist]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const item = m.history[Number(btn.dataset.loadHist)];
         if (item) {
           m.resultText = item.text;
           m.errorText = '';
-          openMenuTranslatorModal();
+          clearOrderCart(aiCartKey);
+          openMenuTranslatorModal(false);
         }
       });
     });
