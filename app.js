@@ -700,7 +700,7 @@
     showToast('已鎖定並清除本機自動登入');
   }
 
-  const APP_VERSION = 'v10';
+  const APP_VERSION = 'v11';
 
   function registerServiceWorker() {
     const badgeText = document.getElementById('offlineText');
@@ -2104,11 +2104,12 @@
             <input type="password" id="geminiKeyInput" class="input-field" style="min-height:40px; font-size:14px;" value="${esc(state.geminiKey)}" placeholder="貼上 AIza... 開頭的免費 API Key" autocomplete="off" />
           </div>
           <div>
-            <label class="section-label" style="display:block; margin:0 0 4px;">使用模型</label>
+            <label class="section-label" style="display:block; margin:0 0 4px;">主用模型（塞車時會自動切換備援模型）</label>
             <select id="geminiModelSelect" class="select-field">
-              <option value="gemini-4-hydrogen" ${state.geminiModel === 'gemini-4-hydrogen' ? 'selected' : ''}>gemini-4-hydrogen（推薦 · 最新高速＋免費層）</option>
-              <option value="gemini-3.5-flash-lite" ${state.geminiModel === 'gemini-3.5-flash-lite' ? 'selected' : ''}>gemini-3.5-flash-lite（極速備用）</option>
-              <option value="gemini-2.5-flash" ${state.geminiModel === 'gemini-2.5-flash' ? 'selected' : ''}>gemini-2.5-flash（舊版備用）</option>
+              <option value="gemini-4-hydrogen" ${state.geminiModel === 'gemini-4-hydrogen' ? 'selected' : ''}>gemini-4-hydrogen（推薦首選 · 塞車自動備援）</option>
+              <option value="gemini-3.8-flash" ${state.geminiModel === 'gemini-3.8-flash' ? 'selected' : ''}>gemini-3.8-flash（高速穩定主力）</option>
+              <option value="gemini-3.5-flash-lite" ${state.geminiModel === 'gemini-3.5-flash-lite' ? 'selected' : ''}>gemini-3.5-flash-lite（極速輕量 · 最不易塞車）</option>
+              <option value="gemini-3.6-flash" ${state.geminiModel === 'gemini-3.6-flash' ? 'selected' : ''}>gemini-3.6-flash（穩定備援）</option>
             </select>
           </div>
           <div style="display:flex; flex-wrap:wrap; gap:8px;">
@@ -2515,7 +2516,14 @@ ${modeInstruction}${noteLine}
 請嚴格依照指定的 JSON Schema 輸出繁體中文結果。`;
   }
 
-  async function callGeminiMenuApi(apiKey, model, promptText, photos, expectJson = false, customSchema = null) {
+  const GEMINI_FALLBACK_CHAIN = [
+    'gemini-4-hydrogen',
+    'gemini-3.8-flash',
+    'gemini-3.5-flash-lite',
+    'gemini-3.6-flash'
+  ];
+
+  async function callSingleGeminiModel(apiKey, model, promptText, photos, expectJson = false, customSchema = null) {
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
     const parts = [{ text: promptText }];
     (photos || []).forEach((p) => {
@@ -2551,16 +2559,10 @@ ${modeInstruction}${noteLine}
     const json = await res.json().catch(() => ({}));
     if (!res.ok) {
       const apiMsg = json?.error?.message || `HTTP ${res.status}`;
-      if (res.status === 400 && apiMsg.toLowerCase().includes('api key')) {
-        throw new Error('API Key 格式無效，請重新檢查貼上的內容。');
-      }
-      if (res.status === 403) {
-        throw new Error(`權限被拒絕（403）：請確認此 Key 允許呼叫 Generative Language API 與本網址。(${apiMsg})`);
-      }
-      if (res.status === 429) {
-        throw new Error('免費層短時間請求過多（429），請稍等 30 秒再試，或切換備用模型 / 改用 Gemini App。');
-      }
-      throw new Error(`Gemini 呼叫失敗：${apiMsg}`);
+      const err = new Error(apiMsg);
+      err.status = res.status;
+      err.apiMsg = apiMsg;
+      throw err;
     }
 
     const candidate = json?.candidates?.[0];
@@ -2571,9 +2573,61 @@ ${modeInstruction}${noteLine}
       .trim();
 
     if (!text) {
-      throw new Error('模型未回傳文字結果，請重拍更清晰的菜單照片試試。');
+      const err = new Error('模型未回傳文字結果，請重拍更清晰的照片試試。');
+      err.status = 200;
+      err.retryable = true;
+      throw err;
     }
     return text;
+  }
+
+  function isGeminiFallbackableError(err) {
+    const status = err?.status || 0;
+    const msg = String(err?.apiMsg || err?.message || '').toLowerCase();
+    if ([404, 429, 500, 502, 503, 504].includes(status)) return true;
+    if (/high demand|overloaded|unavailable|capacity|quota|try again|resource_exhausted/.test(msg)) return true;
+    return !!err?.retryable;
+  }
+
+  async function callGeminiMenuApi(apiKey, model, promptText, photos, expectJson = false, customSchema = null) {
+    const primary = model || 'gemini-4-hydrogen';
+    const candidates = [primary, ...GEMINI_FALLBACK_CHAIN.filter((m) => m !== primary)];
+    let lastErr = null;
+
+    for (const candidateModel of candidates) {
+      try {
+        const text = await callSingleGeminiModel(apiKey, candidateModel, promptText, photos, expectJson, customSchema);
+        if (candidateModel !== primary) {
+          showToast(`⚡ ${primary} 目前塞車，已自動改用 ${candidateModel} 完成！`);
+        }
+        return text;
+      } catch (err) {
+        lastErr = err;
+        const status = err?.status || 0;
+        const msgLower = String(err?.apiMsg || err?.message || '').toLowerCase();
+        if (status === 400 && msgLower.includes('api key')) {
+          throw new Error('API Key 格式無效，請重新檢查貼上的內容。');
+        }
+        if (status === 403) {
+          throw new Error(`權限被拒絕（403）：請確認此 Key 允許呼叫 Generative Language API 與本網址。(${err.apiMsg || err.message})`);
+        }
+        if (!isGeminiFallbackableError(err)) {
+          throw new Error(`Gemini 呼叫失敗：${err.apiMsg || err.message}`);
+        }
+      }
+    }
+
+    // Final brief retry on the highest-throughput lite model if all models hit temporary spike
+    try {
+      await new Promise((r) => setTimeout(r, 1500));
+      const retryModel = 'gemini-3.5-flash-lite';
+      const text = await callSingleGeminiModel(apiKey, retryModel, promptText, photos, expectJson, customSchema);
+      showToast(`⚡ 主模型尖峰塞車，已自動改用 ${retryModel} 完成！`);
+      return text;
+    } catch (finalErr) {
+      const msg = finalErr?.apiMsg || lastErr?.apiMsg || lastErr?.message || '伺服器忙碌';
+      throw new Error(`Google 伺服器目前全線尖峰塞車（已自動嘗試多組備援模型仍忙碌）。請等 10～20 秒重按一次，或先點下方「複製指令並開啟 Gemini App」使用！(${msg})`);
+    }
   }
 
   function parseMenuJson(rawText) {
