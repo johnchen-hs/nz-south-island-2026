@@ -105,7 +105,8 @@
       custom: ''
     },
     souvenirs: null,
-    souvenirFilter: 'all'
+    souvenirFilter: 'all',
+    storagePersisted: null
   };
 
   /* ---------- Utilities ---------- */
@@ -364,9 +365,25 @@
     }
   }
 
+  async function requestPersistentStorage() {
+    try {
+      if (navigator.storage && typeof navigator.storage.persisted === 'function') {
+        let granted = await navigator.storage.persisted();
+        if (!granted && typeof navigator.storage.persist === 'function') {
+          granted = await navigator.storage.persist();
+        }
+        state.storagePersisted = !!granted;
+        if (state.trip && state.activeTab === 'tools') renderMain();
+      }
+    } catch {
+      // Ignore unsupported environments
+    }
+  }
+
   async function initApp() {
     applyTheme(state.themeMode);
     registerServiceWorker();
+    requestPersistentStorage();
     bindGlobalEvents();
 
     document.getElementById('reloadEncBtn')?.addEventListener('click', async () => {
@@ -700,7 +717,7 @@
     showToast('已鎖定並清除本機自動登入');
   }
 
-  const APP_VERSION = 'v11';
+  const APP_VERSION = 'v12';
 
   function registerServiceWorker() {
     const badgeText = document.getElementById('offlineText');
@@ -2121,16 +2138,29 @@
         </div>
       </article>
 
-      <!-- Security & Password Management -->
+      <!-- Security, Persistent Storage & Backup Management -->
       <article class="card">
         <div class="card-header">
           <div>
-            <h3 class="card-title">🔐 隱私安全與版本管理</h3>
+            <h3 class="card-title">🔐 隱私安全、備份與版本管理</h3>
             <p class="card-subtitle">目前版本：${APP_VERSION} · 所有行程以 AES-256-GCM 加密</p>
           </div>
+          ${state.storagePersisted === true ? `<span class="badge badge-ok">🛡️ 永久儲存保護中</span>` : ''}
         </div>
-        <p class="card-subtitle" style="margin-bottom:12px;">
-          你可以隨時更換解鎖密碼、或點「檢查更新」同步最新功能（不會清除手機裡的筆記、清單與 API Key）。
+        <p class="card-subtitle" style="margin-bottom:10px;">
+          ${state.storagePersisted === true
+            ? '已向系統申請「永久儲存保護」，主畫面 PWA 豁免 Safari 7 天清除規則。'
+            : '主畫面 PWA 豁免 Safari 7 天清除規則；也可隨時匯出本機備份檔存到 iPhone 檔案／iCloud。'}
+        </p>
+        <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+          <button type="button" class="btn btn-secondary btn-sm" id="exportLocalBackupBtn">💾 匯出本機備份</button>
+          <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+            📥 還原備份檔
+            <input type="file" id="importLocalBackupInput" accept=".json,application/json" class="hidden" />
+          </label>
+        </div>
+        <p style="margin:0 0 12px; font-size:11.5px; color:var(--text-muted); line-height:1.45;">
+          備份檔包含：筆記、密碼盒備忘、清單與伴手禮勾選、記帳、點餐單與 AI 歷史紀錄（<strong>不含密碼與 API Key</strong>，可安心存於 iCloud 或分享給旅伴同步進度）。
         </p>
         <div style="display:flex; flex-wrap:wrap; gap:8px;">
           <button type="button" class="btn btn-secondary btn-sm" id="forceUpdateAppBtn">🔄 檢查並更新 App</button>
@@ -2345,6 +2375,100 @@
         // Proceed to reload regardless
       }
       location.reload();
+    });
+
+    document.getElementById('exportLocalBackupBtn')?.addEventListener('click', () => {
+      const backup = {
+        backupType: 'nz2026_local_backup',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        data: {
+          themeMode: state.themeMode,
+          mapApp: state.mapApp,
+          checks: state.checks,
+          customItems: state.customItems,
+          dayNotes: state.dayNotes,
+          lockboxNotes: state.lockboxNotes,
+          quickMemo: state.quickMemo,
+          fxRate: state.fx.rate,
+          fxMeta: state.fx.meta,
+          expenses: state.expenses,
+          orderCarts: state.orderCarts,
+          menuHistory: state.menu.history,
+          historyLog: state.historyGuide.history
+        }
+      };
+      const stamp = getTodayISO().replace(/-/g, '');
+      downloadFile(`nz2026-backup-${stamp}.json`, JSON.stringify(backup, null, 2), 'application/json');
+      showToast('✅ 已匯出本機備份檔（不含密碼與 API Key）');
+    });
+
+    document.getElementById('importLocalBackupInput')?.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        if (!parsed || parsed.backupType !== 'nz2026_local_backup' || !parsed.data) {
+          throw new Error('這不是本 App 的備份檔案格式');
+        }
+        const d = parsed.data;
+        if (d.themeMode) applyTheme(d.themeMode);
+        if (d.mapApp === 'google' || d.mapApp === 'apple') {
+          state.mapApp = d.mapApp;
+          localStorage.setItem(STORAGE_KEYS.mapApp, d.mapApp);
+        }
+        if (d.checks && typeof d.checks === 'object') {
+          state.checks = d.checks;
+          saveJSON(STORAGE_KEYS.checks, state.checks);
+        }
+        if (d.customItems && typeof d.customItems === 'object') {
+          state.customItems = d.customItems;
+          saveJSON(STORAGE_KEYS.customItems, state.customItems);
+        }
+        if (d.dayNotes && typeof d.dayNotes === 'object') {
+          state.dayNotes = d.dayNotes;
+          saveJSON(STORAGE_KEYS.dayNotes, state.dayNotes);
+        }
+        if (d.lockboxNotes && typeof d.lockboxNotes === 'object') {
+          state.lockboxNotes = d.lockboxNotes;
+          saveJSON(STORAGE_KEYS.lockboxNotes, state.lockboxNotes);
+        }
+        if (d.quickMemo && typeof d.quickMemo === 'object') {
+          state.quickMemo = { ...state.quickMemo, ...d.quickMemo };
+          saveJSON(STORAGE_KEYS.quickMemo, state.quickMemo);
+        }
+        if (typeof d.fxRate === 'number' && d.fxRate > 0) {
+          state.fx.rate = d.fxRate;
+          localStorage.setItem(STORAGE_KEYS.fxRate, String(d.fxRate));
+        }
+        if (d.fxMeta && typeof d.fxMeta === 'object') {
+          state.fx.meta = d.fxMeta;
+          saveJSON(STORAGE_KEYS.fxMeta, state.fx.meta);
+        }
+        if (Array.isArray(d.expenses)) {
+          state.expenses = d.expenses;
+          saveJSON(STORAGE_KEYS.expenses, state.expenses);
+        }
+        if (d.orderCarts && typeof d.orderCarts === 'object') {
+          state.orderCarts = d.orderCarts;
+          saveJSON(STORAGE_KEYS.orderCarts, state.orderCarts);
+        }
+        if (Array.isArray(d.menuHistory)) {
+          state.menu.history = d.menuHistory.slice(0, 10);
+          saveJSON(STORAGE_KEYS.menuHistory, state.menu.history);
+        }
+        if (Array.isArray(d.historyLog)) {
+          state.historyGuide.history = d.historyLog.slice(0, 10);
+          saveJSON(STORAGE_KEYS.historyLog, state.historyGuide.history);
+        }
+        showToast('✅ 本機備份已還原完成！');
+        renderTools(root);
+      } catch (err) {
+        showToast(`還原失敗：${err.message || '檔案格式錯誤'}`);
+      } finally {
+        e.target.value = '';
+      }
     });
 
     document.getElementById('openChangePwdBtn')?.addEventListener('click', openPasswordEncryptModal);
