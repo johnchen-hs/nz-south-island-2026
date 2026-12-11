@@ -491,7 +491,7 @@
     showToast('已鎖定並清除本機自動登入');
   }
 
-  const APP_VERSION = 'v4';
+  const APP_VERSION = 'v5';
 
   function registerServiceWorker() {
     const badgeText = document.getElementById('offlineText');
@@ -1667,7 +1667,49 @@
     return `${nzContext}\n\n${task}${noteLine}`;
   }
 
-  async function callGeminiMenuApi(apiKey, model, promptText, photos) {
+  function buildMenuJsonPrompt(mode, extraNote, rate, includeHoliday15) {
+    const fxLine = includeHoliday15
+      ? `匯率以 1 NZD ≈ NT$${rate} 計算，並「加上 15% 紐西蘭國定假日附加費」估算實付台幣（priceTwd 標註如「約 NT$780 含假日費」）。`
+      : `匯率以 1 NZD ≈ NT$${rate} 計算（priceTwd 標註如「約 NT$680」）。`;
+
+    const modeInstruction =
+      mode === 'recommend'
+        ? `任務：整理菜單主要品項，並在 summary 欄位針對「2 位成人」規劃 1～2 套最推薦、份量剛剛好且不踩雷的點餐組合（前菜＋主餐＋配菜）與推薦理由。`
+        : mode === 'wine'
+          ? `任務：整理酒單／飲品單各品項（desc 欄位用白話說明酸度、果香、單寧、甜度與口感），並在 summary 欄位推薦 2～3 款最適合配牛排／羊排／海鮮的紐西蘭必試酒款。`
+          : `任務：將菜單上所有品項逐一分類翻譯成台灣習慣的繁體中文，並在 summary 欄位用 2～3 句總結這份菜單的招牌必點菜色。`;
+
+    const noteLine = extraNote && extraNote.trim()
+      ? `\n旅客額外需求／忌口：${extraNote.trim()}`
+      : '';
+
+    return `你是熟悉紐西蘭南島餐酒館的繁體中文美食嚮導。請留意紐澳用語（Entrée 是前菜不是主菜、Mains 是主餐、Kumara 紐西蘭地瓜、Venison 鹿肉、Paua 鮑魚、Whitebait 銀魚、GF 無麩質、DF 無乳製品、V 蛋奶素、VG 純素）。${fxLine}
+
+${modeInstruction}${noteLine}
+
+請嚴格只回傳合法 JSON（不要加 markdown 圍欄），格式如下：
+{
+  "summaryTitle": "簡短標題（例如：⭐ 招牌必點速覽 / 👫 2人推薦點餐組合 / 🍷 必試酒款推薦）",
+  "summary": "2～4 句總結或推薦組合",
+  "sections": [
+    {
+      "title": "分類名稱（中英對照，例如：Entrées 前菜 / Mains 主餐）",
+      "items": [
+        {
+          "zhName": "台灣習慣的精簡繁中菜名（不含說明文字）",
+          "enName": "菜單英文原名",
+          "priceNzd": "原價（如 NZ$38；無標價可留空字串）",
+          "priceTwd": "換算台幣（如 約 NT$680；無標價可留空字串）",
+          "tags": ["簡短標籤，最多 3 個，如：招牌、GF、微辣、生食、前菜；沒有可空陣列"],
+          "desc": "1～2 句白話說明主要食材、醬汁、烹調方式或口感特色"
+        }
+      ]
+    }
+  ]
+}`;
+  }
+
+  async function callGeminiMenuApi(apiKey, model, promptText, photos, expectJson = false) {
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
     const parts = [{ text: promptText }];
     (photos || []).forEach((p) => {
@@ -1678,11 +1720,16 @@
       contents: [{ role: 'user', parts }]
     };
 
+    const genCfg = {};
     // Gemini 4 models (e.g. gemini-4-hydrogen) default to HIGH thinking; use LOW for fast menu replies
     if (model.startsWith('gemini-4')) {
-      body.generationConfig = {
-        thinkingConfig: { thinkingLevel: 'LOW' }
-      };
+      genCfg.thinkingConfig = { thinkingLevel: 'LOW' };
+    }
+    if (expectJson) {
+      genCfg.responseMimeType = 'application/json';
+    }
+    if (Object.keys(genCfg).length) {
+      body.generationConfig = genCfg;
     }
 
     const res = await fetch(endpoint, {
@@ -1720,6 +1767,105 @@
       throw new Error('模型未回傳文字結果，請重拍更清晰的菜單照片試試。');
     }
     return text;
+  }
+
+  function parseMenuJson(rawText) {
+    if (!rawText || typeof rawText !== 'string') return null;
+    const cleaned = rawText
+      .trim()
+      .replace(/^```json\s*/i, '')
+      .replace(/^```\s*/i, '')
+      .replace(/```$/i, '')
+      .trim();
+    if (!cleaned.startsWith('{')) return null;
+    try {
+      const parsed = JSON.parse(cleaned);
+      if (parsed && Array.isArray(parsed.sections)) return parsed;
+    } catch {
+      return null;
+    }
+    return null;
+  }
+
+  function renderMenuOutput(rawText) {
+    const data = parseMenuJson(rawText);
+    if (!data) {
+      return renderSimpleMarkdown(rawText);
+    }
+
+    const highlightWords = ['招牌', '必點', '推薦', '生食', '微辣', '辣'];
+    let html = '';
+
+    if (data.summary) {
+      html += `
+        <div class="menu-summary-box">
+          <div class="menu-summary-title">${esc(data.summaryTitle || '⭐ 菜單重點速覽')}</div>
+          <div>${esc(data.summary).replace(/\n/g, '<br/>')}</div>
+        </div>
+      `;
+    }
+
+    html += (data.sections || []).map((sec) => `
+      <div class="menu-section-head">
+        <span>${esc(sec.title || '品項')}</span>
+        <span style="font-size:11.5px; opacity:0.75;">${(sec.items || []).length} 項</span>
+      </div>
+      <div class="menu-dish-list">
+        ${(sec.items || []).map((item) => {
+          const hasPrice = !!(item.priceNzd || item.priceTwd);
+          const tags = Array.isArray(item.tags) ? item.tags.filter(Boolean) : [];
+          return `
+            <div class="menu-dish-card">
+              <div class="menu-dish-top">
+                <div class="menu-dish-titles">
+                  <div class="menu-dish-zh">${esc(item.zhName || item.enName || '')}</div>
+                  ${item.enName && item.enName !== item.zhName ? `<div class="menu-dish-en">${esc(item.enName)}</div>` : ''}
+                </div>
+                ${hasPrice ? `
+                  <div class="menu-dish-price">
+                    ${item.priceNzd ? `<span class="nzd">${esc(item.priceNzd)}</span>` : ''}
+                    ${item.priceTwd ? `<span class="twd">${esc(item.priceTwd)}</span>` : ''}
+                  </div>
+                ` : ''}
+              </div>
+              ${tags.length ? `
+                <div class="menu-dish-tags">
+                  ${tags.map((t) => {
+                    const isHi = highlightWords.some((w) => String(t).includes(w));
+                    return `<span class="menu-dish-tag ${isHi ? 'highlight' : ''}">${esc(t)}</span>`;
+                  }).join('')}
+                </div>
+              ` : ''}
+              ${item.desc ? `<div class="menu-dish-desc">${esc(item.desc)}</div>` : ''}
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `).join('');
+
+    return html;
+  }
+
+  function formatMenuPlainText(rawText) {
+    const data = parseMenuJson(rawText);
+    if (!data) return rawText;
+    const lines = [];
+    if (data.summary) {
+      lines.push(`${data.summaryTitle || '⭐ 菜單重點速覽'}`);
+      lines.push(data.summary);
+      lines.push('');
+    }
+    (data.sections || []).forEach((sec) => {
+      lines.push(`【${sec.title || '品項'}】`);
+      (sec.items || []).forEach((item) => {
+        const price = [item.priceNzd, item.priceTwd].filter(Boolean).join(' / ');
+        const tags = Array.isArray(item.tags) && item.tags.length ? ` [${item.tags.join('・')}]` : '';
+        lines.push(`• ${item.zhName || ''}${item.enName ? ` (${item.enName})` : ''}${price ? ` — ${price}` : ''}${tags}`);
+        if (item.desc) lines.push(`  說明：${item.desc}`);
+      });
+      lines.push('');
+    });
+    return lines.join('\n').trim();
   }
 
   function renderSimpleMarkdown(mdText) {
@@ -1855,11 +2001,11 @@
 
         ${m.resultText ? `
           <div class="menu-result-box">
-            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; padding-bottom:8px; border-bottom:1px solid var(--border);">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid var(--border);">
               <strong style="color:var(--accent); font-size:13.5px;">✨ 翻譯結果</strong>
               <button type="button" class="chip-btn" id="copyMenuResultBtn">📋 複製結果</button>
             </div>
-            ${renderSimpleMarkdown(m.resultText)}
+            ${renderMenuOutput(m.resultText)}
           </div>
         ` : ''}
 
@@ -1961,8 +2107,8 @@
       openMenuTranslatorModal();
 
       try {
-        const prompt = buildMenuPrompt(m.mode, m.extraNote, state.fx.rate, m.holiday15);
-        const text = await callGeminiMenuApi(state.geminiKey, state.geminiModel, prompt, m.photos);
+        const prompt = buildMenuJsonPrompt(m.mode, m.extraNote, state.fx.rate, m.holiday15);
+        const text = await callGeminiMenuApi(state.geminiKey, state.geminiModel, prompt, m.photos, true);
         m.resultText = text;
         const modeTitleMap = { translate: '菜單翻譯', recommend: '2人點餐推薦', wine: '酒單解說' };
         const label = m.extraNote.trim() ? `${modeTitleMap[m.mode]} · ${m.extraNote.trim().slice(0, 14)}` : modeTitleMap[m.mode];
@@ -1991,7 +2137,7 @@
     });
 
     document.getElementById('copyMenuResultBtn')?.addEventListener('click', () => {
-      copyText(m.resultText, '菜單翻譯結果');
+      copyText(formatMenuPlainText(m.resultText), '菜單翻譯結果');
     });
 
     card.querySelectorAll('[data-load-hist]').forEach((btn) => {
