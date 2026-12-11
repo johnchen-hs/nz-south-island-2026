@@ -1,9 +1,10 @@
-const CACHE_NAME = 'nz-south-island-2026-v6';
+const CACHE_NAME = 'nz-south-island-2026-v7';
 const SHELL_ASSETS = [
   './',
   './index.html',
   './styles.css',
   './app.js',
+  './booked-menus.json',
   './manifest.json',
   './icons/apple-touch-icon.png',
   './icons/icon-192.png',

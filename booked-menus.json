@@ -1,0 +1,1540 @@
+{
+  "version": 1,
+  "updatedNote": "整理自 2026 官網與近期菜單，實際菜色與時價請以現場季節菜單為準",
+  "restaurants": {
+    "Blue Kanu": {
+      "shortName": "Blue Kanu",
+      "city": "皇后鎮",
+      "cuisine": "毛利 × 玻里尼西亞 × 亞洲融合料理",
+      "matchKeywords": ["Blue Kanu"],
+      "menuUrl": "https://bluekanu.co.nz/menus/",
+      "sourceNote": "整理自 Blue Kanu 官網 2026 菜單（採共享小盤 Sharing 風格，現場依當日漁獲微調）",
+      "summaryTitle": "⭐ Blue Kanu 亮點速覽",
+      "summary": "皇后鎮人氣超高的「Polynasia」南島創意餐酒館，融合毛利在地香草（Kawakawa、Horopito）與日韓東南亞風味。點餐採分享制：2 人建議點 2～3 道前菜小盤＋1～2 道主菜＋1 份椰香飯就很剛好！",
+      "combos": [
+        {
+          "name": "🔥 2人經典招牌分享組",
+          "totalNzd": 141.5,
+          "picks": [
+            { "role": "必點前菜", "zhName": "鮪魚波奇酥脆玉米片", "enName": "Tuna Poke Nachos", "nzdValue": 33.5 },
+            { "role": "招牌小盤", "zhName": "韓式辣醬酥炸花枝", "enName": "Fried Calamari", "nzdValue": 27.5 },
+            { "role": "必吃主菜", "zhName": "越式黑胡椒搖滾菲力牛", "enName": "Vietnamese Shaking Fillet Beef", "nzdValue": 48.5 },
+            { "role": "加點分享", "zhName": "慢燉香鬆豬肋排", "enName": "Slow Braised Pork Ribs", "nzdValue": 32.5 }
+          ],
+          "reason": "海陸兼具、口味層次豐富！若想再加一碗椰香茉莉飯（NZ$7.5）配黑胡椒牛超下飯。"
+        },
+        {
+          "name": "🌊 2人南島海鮮控組合",
+          "totalNzd": 149.5,
+          "picks": [
+            { "role": "前菜", "zhName": "手工鮑魚豬肉煎餃", "enName": "Housemade Paua & Pork Dumplings", "nzdValue": 26.5 },
+            { "role": "冷前菜", "zhName": "斐濟椰奶漬鮮魚", "enName": "Fijian Market Fish Kokoda", "nzdValue": 29.5 },
+            { "role": "海味大鍋", "zhName": "毛利海鮮椰香濃湯鍋", "enName": "Kaimoana Boil Up", "nzdValue": 49.5 },
+            { "role": "熱炒主菜", "zhName": "焦糖椰香辣椒控肉", "enName": "Braised Pork Belly", "nzdValue": 39.5 }
+          ],
+          "reason": "一次吃到紐西蘭黑金鮑（Pāua）、綠唇淡菜與南島鮮魚，濃郁椰香與微辣開胃不膩口。"
+        }
+      ],
+      "sections": [
+        {
+          "title": "🥢 分享小盤 (Sharing is Caring)",
+          "items": [
+            {
+              "zhName": "現開鮮生蠔（半打 / 一打）",
+              "enName": "Fresh Oysters (Half Doz / Doz)",
+              "priceNzd": "NZ$46 / $92",
+              "nzdRange": [46, 92],
+              "tags": ["生食", "可選天婦羅"],
+              "desc": "可選配柚子毛利胡椒葉辣椒冰沙（Yuzu Kawakawa & Chilli Granita）生吃，或裹粉酥炸成天婦羅生蠔。"
+            },
+            {
+              "zhName": "鮪魚波奇酥脆餛飩片",
+              "enName": "Tuna Poke Nachos",
+              "priceNzd": "NZ$33.5",
+              "nzdValue": 33.5,
+              "tags": ["招牌", "必點", "生食"],
+              "desc": "新鮮生鮪魚丁鋪在酥脆炸餛飩片上，淋上是拉差辣美乃滋與蒲燒鰻魚醬，幾乎每桌必點。"
+            },
+            {
+              "zhName": "韓式辣醬酥炸花枝",
+              "enName": "Fried Calamari",
+              "priceNzd": "NZ$27.5",
+              "nzdValue": 27.5,
+              "tags": ["招牌", "微辣"],
+              "desc": "裹粉炸至金黃酥脆的花枝，刷上韓式辣醬釉、佐柚子美乃滋與爽脆泡菜。"
+            },
+            {
+              "zhName": "慢燉香鬆豬肋排",
+              "enName": "Slow Braised Pork Ribs",
+              "priceNzd": "NZ$32.5",
+              "nzdValue": 32.5,
+              "tags": ["必點", "人氣"],
+              "desc": "慢火燉到骨肉分離的軟嫩豬肋排，裹上鹹甜黏稠醬汁與日式香鬆（Furikake）。"
+            },
+            {
+              "zhName": "拉奇烏拉生鮭魚甜筒",
+              "enName": "Rakiura Salmon Tataki",
+              "priceNzd": "NZ$28.5",
+              "nzdValue": 28.5,
+              "tags": ["生食", "特色"],
+              "desc": "來自南島外海史都華島的炙燒鮭魚，裝在脆餅甜筒裡，搭配芥末美乃滋與柚子醋。"
+            },
+            {
+              "zhName": "手工黑金鮑魚豬肉餃",
+              "enName": "Housemade Paua & Pork Dumplings",
+              "priceNzd": "NZ$26.5",
+              "nzdValue": 26.5,
+              "tags": ["紐西蘭限定", "微辣"],
+              "desc": "以紐西蘭特有黑金鮑（Pāua）與豬肉做餡的手工餃子，淋上香辣紅油與鎮江黑醋。"
+            },
+            {
+              "zhName": "銀魚與淡菜刈包",
+              "enName": "Whitebait & Mussel Bao Buns",
+              "priceNzd": "NZ$26.5",
+              "nzdValue": 26.5,
+              "tags": ["紐西蘭限定"],
+              "desc": "鬆軟台式刈包夾入西岸珍稀銀魚與淡菜，搭配毛利水芹蒜味美乃滋（Kōwhitiwhiti Aioli）。"
+            },
+            {
+              "zhName": "斐濟椰奶漬鮮魚",
+              "enName": "Fijian Market Fish Kokoda",
+              "priceNzd": "NZ$29.5",
+              "nzdValue": 29.5,
+              "tags": ["生食", "清爽"],
+              "desc": "南太平洋版酸橘汁醃魚，以檸檬與椰奶醃漬當日鮮魚、配酪梨與墨魚脆片。"
+            },
+            {
+              "zhName": "金黃酥炸大蝦",
+              "enName": "Golden Battered Prawns",
+              "priceNzd": "NZ$29.5",
+              "nzdValue": 29.5,
+              "tags": ["下酒"],
+              "desc": "外酥內彈的酥炸大蝦，口感爽脆，適合配調酒分食。"
+            },
+            {
+              "zhName": "毛利炸麵包佐黑蒜奶油",
+              "enName": "Blue Kanu Fry Bread",
+              "priceNzd": "NZ$19.5",
+              "nzdValue": 19.5,
+              "tags": ["毛利傳統"],
+              "desc": "外微酥內鬆軟的傳統毛利炸麵包（Parāoa Parai），抹上濃郁黑蒜與 Kawakawa 香草奶油。"
+            },
+            {
+              "zhName": "韓式炸雞佐毛利胡椒鹽",
+              "enName": "Korean Fried Chicken",
+              "priceNzd": "NZ$27.5",
+              "nzdValue": 27.5,
+              "tags": ["微辣"],
+              "desc": "酥炸雞塊配韓式包飯醬（Ssamjang）與紐西蘭原生 Horopito 辛香胡椒鹽。"
+            },
+            {
+              "zhName": "生鹿肉薄片佐味增芝麻",
+              "enName": "Venison Carpaccio",
+              "priceNzd": "NZ$30.5",
+              "nzdValue": 30.5,
+              "tags": ["生食", "南島鹿肉"],
+              "desc": "極嫩南島紅鹿生牛肉風薄片，佐日式味增芝麻醬與酥脆毛利紫薯片。"
+            },
+            {
+              "zhName": "天婦羅炸茄子佐辣蜂蜜",
+              "enName": "Tempura Eggplant",
+              "priceNzd": "NZ$23.5",
+              "nzdValue": 23.5,
+              "tags": ["蛋奶素 V", "微辣"],
+              "desc": "酥炸茄子鋪在滑順白豆泥上，淋上香甜帶辣的熱蜂蜜，非常受歡迎的蔬食小盤。"
+            }
+          ]
+        },
+        {
+          "title": "🔥 招牌主菜 (Big Kahunas)",
+          "items": [
+            {
+              "zhName": "越式黑胡椒搖滾菲力牛",
+              "enName": "Vietnamese Shaking Fillet Beef",
+              "priceNzd": "NZ$48.5",
+              "nzdValue": 48.5,
+              "tags": ["招牌", "必點"],
+              "desc": "大火快炒軟嫩紐西蘭菲力牛塊，裹上濃厚黑胡椒醬香，風味熟悉又高級。"
+            },
+            {
+              "zhName": "毛利海鮮椰香濃湯鍋",
+              "enName": "Kaimoana Boil Up",
+              "priceNzd": "NZ$49.5",
+              "nzdValue": 49.5,
+              "tags": ["招牌", "海鮮控必點"],
+              "desc": "軟殼蟹、紐西蘭綠唇淡菜、大蝦、當日鮮魚匯聚一鍋，以南洋椰奶濃湯與米粉煮成。"
+            },
+            {
+              "zhName": "清蒸南島藍鱈魚",
+              "enName": "Steamed Blue Cod",
+              "priceNzd": "NZ$52.5",
+              "nzdValue": 52.5,
+              "tags": ["紐西蘭頂級魚種"],
+              "desc": "南島最珍貴的藍鱈魚以港式薑蔥清蒸，搭配青江菜，肉質細嫩鮮甜。"
+            },
+            {
+              "zhName": "薩摩亞風味鴨肉地瓜冬粉",
+              "enName": "Duck Sapasui",
+              "priceNzd": "NZ$48.5",
+              "nzdValue": 48.5,
+              "tags": ["玻里尼西亞特色"],
+              "desc": "薩摩亞版炒冬粉升級版，以香嫩鴨肉配滑溜地瓜粉條與甘醇甜醬油炒製。"
+            },
+            {
+              "zhName": "美麗諾羊膝叢林咖哩",
+              "enName": "Merino Lamb Shank Jungle Curry",
+              "priceNzd": "NZ$48.5",
+              "nzdValue": 48.5,
+              "tags": ["南島羊肉", "微辣"],
+              "desc": "慢燉美麗諾羊膝搭配辛香泰式叢林咖哩與酥脆紐西蘭地瓜絲（Kumara）。"
+            },
+            {
+              "zhName": "焦糖椰香辣椒慢燉五花肉",
+              "enName": "Braised Pork Belly",
+              "priceNzd": "NZ$39.5",
+              "nzdValue": 39.5,
+              "tags": ["下飯", "微辣"],
+              "desc": "慢燉軟爛的豬五花佐焦糖椰香辣椒醬，甜鹹微辣超配白飯。"
+            },
+            {
+              "zhName": "斐濟芋頭椰香雞肉咖哩",
+              "enName": "Fijian Chicken Curry",
+              "priceNzd": "NZ$42.5",
+              "nzdValue": 42.5,
+              "tags": ["濃郁"],
+              "desc": "融入芋頭塊與烘烤椰絲的斐濟傳統香料雞肉咖哩。"
+            }
+          ]
+        },
+        {
+          "title": "🥬 配菜與主食 (Sides)",
+          "items": [
+            {
+              "zhName": "大火快炒時蔬",
+              "enName": "Wok Tossed Greens",
+              "priceNzd": "NZ$19.5",
+              "nzdValue": 19.5,
+              "tags": ["解膩"],
+              "desc": "亞洲鍋氣清炒當季綠色蔬菜，平衡重口味主菜。"
+            },
+            {
+              "zhName": "清爽綠豆芽沙拉",
+              "enName": "Mung Bean Salad",
+              "priceNzd": "NZ$18.5",
+              "nzdValue": 18.5,
+              "tags": ["清爽"],
+              "desc": "爽脆開胃的亞式涼拌沙拉。"
+            },
+            {
+              "zhName": "椰香茉莉香米飯（小 / 大）",
+              "enName": "Coconut Jasmine Rice",
+              "priceNzd": "NZ$7.5 / $12.5",
+              "nzdRange": [7.5, 12.5],
+              "tags": ["主食"],
+              "desc": "帶淡淡椰奶香氣的茉莉香米，點咖哩或搖滾牛肉時必搭。"
+            }
+          ]
+        }
+      ]
+    },
+
+    "Aosta（箭鎮）": {
+      "shortName": "Aosta",
+      "city": "箭鎮",
+      "cuisine": "北義料理 × 中奧塔哥食材（2026 必比登）",
+      "matchKeywords": ["Aosta"],
+      "menuUrl": "https://aosta.nz/menu/",
+      "sourceNote": "整理自 Aosta 官網菜單（每日依中奧塔哥農產微調；國定假日如 12/26 通常有 +15% 假日費，可勾選上方試算）",
+      "summaryTitle": "⭐ Aosta 箭鎮亮點速覽",
+      "summary": "榮獲 2026 紐西蘭首屆米其林必比登推介！主打柴火窯烤佛卡夏與超強手工義大利麵。若是午餐時段造訪、且晚上還要吃大餐，強烈建議 2 人點「1 份佛卡夏開胃＋2 盤手工義大利麵＋1 份提拉米蘇」，精準體驗最精華的手工麵又不撐胃！",
+      "combos": [
+        {
+          "name": "🍝 2人午餐精華組（專攻手工麵，留肚子給晚餐）",
+          "totalNzd": 115,
+          "picks": [
+            { "role": "開胃窯烤", "zhName": "柴火佛卡夏佐松露馬斯卡彭", "enName": "Focaccia + Mascarpone Truffle Cream", "nzdValue": 7 },
+            { "role": "必吃招牌麵", "zhName": "黑金鮑魚生蛋黃寬帶麵", "enName": "Pappardelle / Paua / Hens Yolk", "nzdValue": 46 },
+            { "role": "經典麵食", "zhName": "紅鹿膝松露大餃（或起司胡椒麵）", "enName": "Red Deer Ossobuco Raviolo", "nzdValue": 22 },
+            { "role": "清爽配菜", "zhName": "芝麻葉羽衣甘藍帕瑪森沙拉", "enName": "Rocket / Kale / Parmesan", "nzdValue": 12 },
+            { "role": "壓軸甜點", "zhName": "AOSTA 招牌提拉米蘇", "enName": "AOSTA Tiramisu", "nzdValue": 20 }
+          ],
+          "reason": "份量優雅剛好，吃得到北義手工麵與紐西蘭鮑魚／紅鹿的絕妙結合，還留得出空間逛箭鎮＆吃晚餐。"
+        },
+        {
+          "name": "🥩 2人完整義式饗宴組",
+          "totalNzd": 165,
+          "picks": [
+            { "role": "前菜", "zhName": "義式生山肉塔塔配薄餅", "enName": "Mountain Meat Tartare / Piadina", "nzdValue": 26 },
+            { "role": "手工麵", "zhName": "手捲起司黑胡椒麵（小份）", "enName": "Cavatelli / Cacio e Pepe", "nzdValue": 25 },
+            { "role": "主餐", "zhName": "中奧塔哥皇室牧場羊排", "enName": "Royal Burn Lamb", "nzdValue": 48 },
+            { "role": "海鮮麵", "zhName": "每日現撈海鮮鮮蝦濃湯碎麵", "enName": "Daily Catch / Maltagliati / Bisque", "nzdValue": 46 },
+            { "role": "甜點", "zhName": "AOSTA 招牌提拉米蘇", "enName": "AOSTA Tiramisu", "nzdValue": 20 }
+          ],
+          "reason": "適合食量較大或當作整天主角的一餐；若不想動腦也能直接選 Chefs Cuts 7 道配餐（每人 NZ$120）。"
+        }
+      ],
+      "sections": [
+        {
+          "title": "🥖 柴火佛卡夏與義式開胃小點 (Focaccia & Antipasti)",
+          "items": [
+            {
+              "zhName": "松露黑胡椒馬斯卡彭奶油（搭窯烤佛卡夏）",
+              "enName": "Mascarpone Cream / Truffle / Black Pepper",
+              "priceNzd": "NZ$7",
+              "nzdValue": 7,
+              "tags": ["必點", "高CP值"],
+              "desc": "香氣爆棚的松露黑胡椒馬斯卡彭乳酪抹醬，搭配熱騰騰的柴火現烤佛卡夏超迷人。"
+            },
+            {
+              "zhName": "炙烤西西里橄欖",
+              "enName": "Scorched Sicilian Olives",
+              "priceNzd": "NZ$9",
+              "nzdValue": 9,
+              "tags": ["下酒"],
+              "desc": "帶微微炭火香氣的西西里大顆綠橄欖，配餐前酒很開胃。"
+            },
+            {
+              "zhName": "初榨橄欖油漬白鯷魚",
+              "enName": "White Anchovies / EVOO",
+              "priceNzd": "NZ$9",
+              "nzdValue": 9,
+              "tags": ["開胃"],
+              "desc": "酸香鮮美不死鹹的白鯷魚，搭麵包非常對味。"
+            },
+            {
+              "zhName": "滑順雞肝醬佐漬水蜜桃李",
+              "enName": "Whipped Parfait / Preserved Peacherine",
+              "priceNzd": "NZ$11",
+              "nzdValue": 11,
+              "tags": ["特色"],
+              "desc": "綿密鹹香的打發肝醬配中奧塔哥當地果園的醃漬桃李，甜鹹平衡。"
+            },
+            {
+              "zhName": "炙燒布蕾絲綢乳酪佐野生獵味香腸",
+              "enName": "Stracciatella Brûlée / Wild Shot Game Sausage",
+              "priceNzd": "NZ$14",
+              "nzdValue": 14,
+              "tags": ["招牌"],
+              "desc": "焦糖脆面布蕾絲綢乳酪配紐西蘭野味臘腸，口感對比強烈。"
+            }
+          ]
+        },
+        {
+          "title": "🍝 季節前菜與招牌手工義大利麵 (Seasonal Plates & Pasta)",
+          "items": [
+            {
+              "zhName": "黑金鮑魚生蛋黃手工寬帶麵",
+              "enName": "Pappardelle / Paua / Hens Yolk / Crispy Leek / Purple Shiso",
+              "priceNzd": "NZ$46",
+              "nzdValue": 46,
+              "tags": ["招牌", "必點", "紐西蘭限定"],
+              "desc": "店內討論度最高！彈牙手工寬帶麵拌入珍貴紐西蘭黑金鮑魚、金黃蛋黃、炸韭蔥與紫蘇葉，濃郁鮮美。"
+            },
+            {
+              "zhName": "紅鹿膝燉肉松露義式大餃",
+              "enName": "Red Deer Ossobuco Raviolo / Boudin Noir / Celeriac / Truffle",
+              "priceNzd": "NZ$22",
+              "nzdValue": 22,
+              "tags": ["招牌", "必點"],
+              "desc": "慢燉紅鹿膝做內餡的精緻大顆義式方餃，佐黑布丁、根芹泥與松露醬，單價親民超值得點！"
+            },
+            {
+              "zhName": "手捲起司黑胡椒麵（前菜份 / 主餐份）",
+              "enName": "Cavatelli / Cacio e Pepe / Pecorino / Aosta Pepper Blend",
+              "priceNzd": "NZ$25 / $45",
+              "nzdRange": [25, 45],
+              "tags": ["經典", "蛋奶素 V"],
+              "desc": "Q 彈帶嚼勁的手捲短麵，以羊奶帕克里諾起司與主廚特調 Aosta 綜合胡椒乳化收汁。"
+            },
+            {
+              "zhName": "每日現撈鮮魚濃湯手撕麵",
+              "enName": "Daily Catch / Maltagliati / Pancetta / Bisque",
+              "priceNzd": "NZ$46",
+              "nzdValue": 46,
+              "tags": ["海鮮"],
+              "desc": "不規則薄片手工麵吸附濃郁甲殼海鮮濃湯（Bisque），搭配當日鮮魚與香煎義式培根。"
+            },
+            {
+              "zhName": "煙燻鯖魚番茄辣味手工細寬麵",
+              "enName": "Mackerel Ragu / Tomato Tagliatelle / Chilli / Oregano",
+              "priceNzd": "NZ$39",
+              "nzdValue": 39,
+              "tags": ["微辣"],
+              "desc": "番茄手工麵條拌炒慢燉鯖魚肉醬、微辣辣椒與奧勒岡草本香。"
+            },
+            {
+              "zhName": "義式生山肉塔塔佐烙薄餅",
+              "enName": "Mountain Meat Tartare / Piadina",
+              "priceNzd": "NZ$26",
+              "nzdValue": 26,
+              "tags": ["生食", "前菜"],
+              "desc": "鮮嫩南島高地生肉手切塔塔，搭配現烙微酥的北義扁麵包（Piadina）。"
+            },
+            {
+              "zhName": "黃金甜菜根佐瑞可塔乳酪",
+              "enName": "Golden Beetroot / Ricotta / White Balsamic Caramel",
+              "priceNzd": "NZ$16",
+              "nzdValue": 16,
+              "tags": ["清爽", "蛋奶素 V"],
+              "desc": "清甜黃金甜菜搭配綿密瑞可塔乳酪與白巴薩米克醋焦糖。"
+            }
+          ]
+        },
+        {
+          "title": "🥩 主餐、配菜與主廚套餐 (Mains, Sides & Chefs Menu)",
+          "items": [
+            {
+              "zhName": "中奧塔哥皇室牧場羊排",
+              "enName": "Royal Burn Lamb / Romanesco / Chestnut Granola / Artichoke",
+              "priceNzd": "NZ$48",
+              "nzdValue": 48,
+              "tags": ["在地頂級羊"],
+              "desc": "來自箭鎮旁 Royalburn 牧場的頂級羊肉，搭寶塔花椰菜、栗子脆粒與朝鮮薊。"
+            },
+            {
+              "zhName": "奧豪湖和牛 400g 肋眼牛排（雙人分享）",
+              "enName": "Lake Ohau Wagyu 400g Ribeye / Confit Potatoes",
+              "priceNzd": "NZ$135",
+              "nzdValue": 135,
+              "tags": ["雙人分享", "奢華"],
+              "desc": "南島奧豪湖在地飼養的高等級和牛肋眼，油花細緻，附油封馬鈴薯。"
+            },
+            {
+              "zhName": "油封紫皮馬鈴薯",
+              "enName": "Confit Purple Potatoes",
+              "priceNzd": "NZ$16",
+              "nzdValue": 16,
+              "tags": ["配菜"],
+              "desc": "外微焦香、內綿密軟糯的油封紫皮馬鈴薯。"
+            },
+            {
+              "zhName": "芝麻葉羽衣甘藍帕瑪森沙拉",
+              "enName": "Rocket / Kale / Parmesan",
+              "priceNzd": "NZ$12",
+              "nzdValue": 12,
+              "tags": ["配菜", "清爽"],
+              "desc": "清爽微苦的芝麻葉與嫩羽衣甘藍，刨上熟成帕瑪森起司。"
+            },
+            {
+              "zhName": "主廚精選 7 道套餐＋提拉米蘇（每人）",
+              "enName": "Chefs Cuts (7 Items + AOSTA Tiramisu)",
+              "priceNzd": "NZ$120 / 位",
+              "nzdValue": 120,
+              "tags": ["主廚配餐"],
+              "desc": "懶得選擇時的無腦方案，由廚房一次端出 7 道當季招牌分享菜與提拉米蘇。"
+            }
+          ]
+        },
+        {
+          "title": "🍰 義式甜點 (Dessert)",
+          "items": [
+            {
+              "zhName": "AOSTA 招牌提拉米蘇",
+              "enName": "AOSTA Tiramisu",
+              "priceNzd": "NZ$20",
+              "nzdValue": 20,
+              "tags": ["招牌", "必點"],
+              "desc": "酒香與義式濃縮咖啡平衡極佳、濕潤綿密的經典大人系提拉米蘇。"
+            },
+            {
+              "zhName": "甜乳酪義式冰淇淋佐開心果杏仁酒",
+              "enName": "Sweet Cheese Gelato / Pistachio / House Brewed Amaretto",
+              "priceNzd": "NZ$14",
+              "nzdValue": 14,
+              "tags": ["特色"],
+              "desc": "微鹹甜的乳酪手工冰淇淋，淋上自家釀製杏仁香甜酒與開心果碎。"
+            }
+          ]
+        }
+      ]
+    },
+
+    "Redcliff Cafe": {
+      "shortName": "Redcliff Cafe",
+      "city": "蒂阿瑙",
+      "cuisine": "峽灣野生鹿肉與南島鄉村餐酒館",
+      "matchKeywords": ["Redcliff"],
+      "menuUrl": "https://theredcliff.co.nz/menu",
+      "sourceNote": "整理自 The Redcliff 官網晚間菜單（峽灣山產海鮮依季節微調，份量偏大很實在）",
+      "summaryTitle": "⭐ Redcliff Cafe 亮點速覽",
+      "summary": "蒂阿瑙口碑最強的溫馨歷史小屋餐酒館！主打「峽灣野生鹿肉（Fiordland Wild Venison）」、「南地羊臀排」與「嫩煎干貝馬鈴薯餅」。這裡主餐份量很扎實，2 人建議點 1 道前菜分食＋2 道不同主餐交換吃，再看肚子空間決定要不要點甜點。",
+      "combos": [
+        {
+          "name": "🦌 2人峽灣必吃海陸組",
+          "totalNzd": 131,
+          "picks": [
+            { "role": "招牌前菜", "zhName": "峽灣野生鹿肉塔塔（或鮮魚椰奶冷盤）", "enName": "Wild Venison Tartare", "nzdValue": 26 },
+            { "role": "必點主餐", "zhName": "峽灣野生鹿排（五分熟）", "enName": "Fiordland Wild Venison", "nzdValue": 51 },
+            { "role": "海味主餐", "zhName": "香煎大干貝佐招牌脆薯餅", "enName": "Scallops on Crispy Potato Cake", "nzdValue": 54 }
+          ],
+          "reason": "來峽灣國家公園必吃當地野生鹿肉（無腥味超嫩），搭配店內超高人氣的脆薯餅煎干貝，完美海陸雙拼！"
+        },
+        {
+          "name": "🥩 2人肉食主義滿足組",
+          "totalNzd": 133,
+          "picks": [
+            { "role": "分享麵包", "zhName": "手工麵包與主廚沾醬", "enName": "House-Made Breads & Dips", "nzdValue": 17 },
+            { "role": "經典羊排", "zhName": "舒肥南地牧場羊臀排", "enName": "Southland Lamb Rump", "nzdValue": 56 },
+            { "role": "頂級牛排", "zhName": "熟成肋眼牛排佐青醬", "enName": "Aged Reserve Beef Ribeye", "nzdValue": 60 }
+          ],
+          "reason": "如果你們不吃鹿肉或海鮮，紐西蘭南地羊肉與熟成肋眼都是零失誤的硬核選擇。"
+        }
+      ],
+      "sections": [
+        {
+          "title": "🥗 前菜 (Starters)",
+          "items": [
+            {
+              "zhName": "峽灣野生鹿肉塔塔",
+              "enName": "Wild Venison Tartare",
+              "priceNzd": "NZ$26",
+              "nzdValue": 26,
+              "tags": ["招牌", "生食", "峽灣限定"],
+              "desc": "新鮮峽灣野生鹿肉手切生塔塔，拌入滑順蛋黃與辛香辣根（Horseradish），鮮甜完全無騷味。"
+            },
+            {
+              "zhName": "慢燉野兔肉可樂餅",
+              "enName": "Wild Hare Croquette",
+              "priceNzd": "NZ$25",
+              "nzdValue": 25,
+              "tags": ["特色野味"],
+              "desc": "慢火燉煮手撕野兔肉炸至外酥內軟，搭配濃郁法式白奶油醬（Beurre Blanc）。"
+            },
+            {
+              "zhName": "南太平洋椰奶檸檬漬鮮魚",
+              "enName": "Kokoda",
+              "priceNzd": "NZ$24",
+              "nzdValue": 24,
+              "tags": ["生食", "清爽"],
+              "desc": "當日鮮魚以新鮮檸檬汁與椰奶醃製，酸香清爽非常開胃。"
+            },
+            {
+              "zhName": "手工麵包與主廚沾醬",
+              "enName": "House-Made Breads & Dips",
+              "priceNzd": "NZ$17",
+              "nzdValue": 17,
+              "tags": ["分享菜"],
+              "desc": "現烤溫熱手工麵包搭配 2～3 款每日現做沾醬，墊胃剛剛好。"
+            },
+            {
+              "zhName": "今日主廚濃湯",
+              "enName": "Today's Soup",
+              "priceNzd": "NZ$16",
+              "nzdValue": 16,
+              "tags": ["暖胃"],
+              "desc": "適合峽灣山區微涼傍晚的熱騰騰當日例湯，附手工麵包。"
+            },
+            {
+              "zhName": "Redcliff 招牌田園沙拉",
+              "enName": "Redcliff Salad",
+              "priceNzd": "NZ$18",
+              "nzdValue": 18,
+              "tags": ["清爽", "蛋奶素 V"],
+              "desc": "清爽季節生菜與在地蔬果搭配特製油醋。"
+            }
+          ]
+        },
+        {
+          "title": "🦌 招牌主餐 (Mains)",
+          "items": [
+            {
+              "zhName": "峽灣野生鹿排",
+              "enName": "Fiordland Wild Venison",
+              "priceNzd": "NZ$51",
+              "nzdValue": 51,
+              "tags": ["招牌", "必點", "峽灣限定"],
+              "desc": "鎮店名菜！推薦三分至五分熟（Medium-Rare），瘦嫩多汁，配烤玉米糕（Polenta）、奶油高麗菜與濃郁肉汁。"
+            },
+            {
+              "zhName": "香煎大干貝佐招牌脆馬鈴薯餅",
+              "enName": "Scallops",
+              "priceNzd": "NZ$54",
+              "nzdValue": 54,
+              "tags": ["招牌", "必點", "海鮮"],
+              "desc": "外焦香內鮮嫩的煎大干貝，放在 Redcliff 招牌酥脆馬鈴薯餅上，佐煙燻紅蘿蔔泥與白奶油醬。"
+            },
+            {
+              "zhName": "舒肥南地牧場羊臀排",
+              "enName": "Lamb Rump",
+              "priceNzd": "NZ$56",
+              "nzdValue": 56,
+              "tags": ["必點", "南島羊肉"],
+              "desc": "低溫舒肥至粉嫩多汁的南地（Southland）頂級羊臀肉，配溫熱扁豆沙拉與濃縮羊骨醬汁。"
+            },
+            {
+              "zhName": "熟成肋眼牛排佐阿根廷青醬",
+              "enName": "Beef Ribeye",
+              "priceNzd": "NZ$60",
+              "nzdValue": 60,
+              "tags": ["份量大"],
+              "desc": "油花豐腴的熟成特級肋眼牛排，搭配招牌脆馬鈴薯餅與草本蒜香青醬（Chimichurri）。"
+            },
+            {
+              "zhName": "當日現撈鮮魚主餐",
+              "enName": "Fresh Market Fish",
+              "priceNzd": "NZ$52",
+              "nzdValue": 52,
+              "tags": ["海鮮"],
+              "desc": "依當日漁獲供應（常見南島藍鱈或紅鯛），以主廚當季配菜與醬汁烹調。"
+            },
+            {
+              "zhName": "香料手撕豬肉義式馬鈴薯麵疙瘩",
+              "enName": "Spiced Pulled Pork Gnocchi",
+              "priceNzd": "NZ$46",
+              "nzdValue": 46,
+              "tags": ["飽足"],
+              "desc": "香氣十足的慢燉手撕豬肉拌炒鬆軟手工馬鈴薯麵疙瘩（Gnocchi）。"
+            },
+            {
+              "zhName": "五香威士忌漬鴨胸（季節常駐）",
+              "enName": "Five-Spice Whisky-Cured Duck Breast",
+              "priceNzd": "約 NZ$50",
+              "nzdValue": 50,
+              "tags": ["人氣季節菜"],
+              "desc": "以五香與威士忌微漬後煎脆鴨皮，搭配煙燻味增紐西蘭地瓜泥（Kumara Purée）。"
+            },
+            {
+              "zhName": "季節蔬食主餐",
+              "enName": "Seasonal Vegetarian",
+              "priceNzd": "NZ$38",
+              "nzdValue": 38,
+              "tags": ["蛋奶素 V"],
+              "desc": "以當季在地時蔬與穀物烹製的主廚蔬食料理。"
+            }
+          ]
+        },
+        {
+          "title": "🍨 甜點 (Desserts)",
+          "items": [
+            {
+              "zhName": "Redcliff 經典蛋白霜莓果杯",
+              "enName": "Redcliff Eton Mess",
+              "priceNzd": "NZ$18",
+              "nzdValue": 18,
+              "tags": ["招牌"],
+              "desc": "酥脆蛋白霜、鮮奶油與酸甜南島莓果交織，很像升級版紐西蘭國寶 Pavlova。"
+            },
+            {
+              "zhName": "義式鮮奶酪",
+              "enName": "Panna Cotta",
+              "priceNzd": "NZ$18",
+              "nzdValue": 18,
+              "tags": ["滑順"],
+              "desc": "奶香濃郁、入口即化的手工奶酪佐季節果醬。"
+            },
+            {
+              "zhName": "巧克力三重奏",
+              "enName": "Trio of Chocolate",
+              "priceNzd": "NZ$18",
+              "nzdValue": 18,
+              "tags": ["濃郁"],
+              "desc": "三種不同口感的濃醇巧克力甜點拼盤，適合螞蟻人。"
+            },
+            {
+              "zhName": "阿芙佳朵（原味 / 加香甜酒）",
+              "enName": "Affogato (Standard / w/ Liqueur)",
+              "priceNzd": "NZ$15 / $22",
+              "nzdRange": [15, 22],
+              "tags": ["微醺可選"],
+              "desc": "香草冰淇淋淋上熱騰騰義式濃縮咖啡，也可加點一份利口酒。"
+            },
+            {
+              "zhName": "紐西蘭精選起司拼盤",
+              "enName": "Cheese Board",
+              "priceNzd": "NZ$25",
+              "nzdValue": 25,
+              "tags": ["配紅酒"],
+              "desc": "多款南島手工熟成起司搭餅乾與果醬，最適合配剩餘的紅酒慢慢聊。"
+            }
+          ]
+        }
+      ]
+    },
+
+    "Paloma Taqueria": {
+      "shortName": "Paloma",
+      "city": "瓦納卡",
+      "cuisine": "直火現做玉米餅墨西哥餐酒館（2026 必比登）",
+      "matchKeywords": ["Paloma"],
+      "menuUrl": "https://www.palomawanaka.co.nz/mexican-restaurant-menu/",
+      "sourceNote": "整理自 Paloma Taqueria 官網菜單（每日使用紐西蘭 Napier 玉米現磨現壓餅皮，Taco 採單顆計價）",
+      "summaryTitle": "⭐ Paloma Taqueria 亮點速覽",
+      "summary": "瓦納卡超潮的 2026 米其林必比登墨西哥餐酒館！靈魂在於每天現壓的 Napier 玉米餅皮與直火炭烤。因為 Taco 都是單顆 NZ$14，2 人建議先點「1～2 道開胃小點＋3～4 顆不同口味 Taco 分食＋1 道直火主餐或吉拿棒」，再配一杯招牌葡萄柚 Paloma 調酒超 Chill！",
+      "combos": [
+        {
+          "name": "🌮 2人經典 Taco 探索組（最推薦）",
+          "totalNzd": 124,
+          "picks": [
+            { "role": "開胃必點", "zhName": "炙烤章魚佐白蒜杏仁醬", "enName": "Grilled Octopus", "nzdValue": 32 },
+            { "role": "必吃 Taco ×2", "zhName": "酥炸鮮魚 + 鳳梨手撕豬 Taco", "enName": "Fried Fish & Pork Carnitas Tacos", "nzdValue": 28 },
+            { "role": "必吃 Taco ×2", "zhName": "慢燉牛頰肉 + 炭烤雞肉 Taco", "enName": "Braised Beef Cheek & Wood-Grilled Chicken Tacos", "nzdValue": 28 },
+            { "role": "配菜", "zhName": "西班牙辣味酥炸馬鈴薯", "enName": "Patatas Bravas", "nzdValue": 16 },
+            { "role": "甜點", "zhName": "現炸肉桂吉拿棒佐焦糖牛奶醬", "enName": "Churros", "nzdValue": 18 }
+          ],
+          "reason": "四款招牌肉／魚 Taco 全部各吃一顆不留遺憾，加上直火章魚與熱呼呼吉拿棒，份量剛好超滿足！"
+        },
+        {
+          "name": "🔥 2人直火大肉共享組",
+          "totalNzd": 138,
+          "picks": [
+            { "role": "開胃", "zhName": "生鮪魚脆玉米餅", "enName": "Tuna Tostada", "nzdValue": 27 },
+            { "role": "Taco ×2", "zhName": "慢燉牛頰肉 Taco（2 顆）", "enName": "Braised Beef Cheek Taco ×2", "nzdValue": 28 },
+            { "role": "霸氣主菜", "zhName": "慢烤皇室牧場羊頸佐墨式莫雷醬", "enName": "Slow Roasted Royalburn Lamb Neck w/ Mole", "nzdValue": 64 },
+            { "role": "解膩沙拉", "zhName": "羽衣甘藍西洋梨沙拉", "enName": "Kale & Pear Salad", "nzdValue": 16 }
+          ],
+          "reason": "想大口吃肉必選！招牌慢烤羊頸搭巧克力香料莫雷醬（Mole）香氣極具深度，配現壓玉米餅包著吃超爽。"
+        }
+      ],
+      "sections": [
+        {
+          "title": "🥑 開胃小點與冷盤 (Snacks)",
+          "items": [
+            {
+              "zhName": "炭烤章魚佐白蒜杏仁醬與微醺辣醬",
+              "enName": "Grilled Octopus w/ Ajo Blanco & Salsa Borracha",
+              "priceNzd": "NZ$32",
+              "nzdValue": 32,
+              "tags": ["招牌", "必點"],
+              "desc": "直火炭烤出焦香彈牙的章魚腳，搭配滑順西班牙杏仁白蒜冷醬與龍舌蘭風味辣莎莎。"
+            },
+            {
+              "zhName": "生鮪魚脆玉米餅",
+              "enName": "Tuna Tostada",
+              "priceNzd": "NZ$27",
+              "nzdValue": 27,
+              "tags": ["招牌", "生食"],
+              "desc": "酥脆平底玉米餅放上新鮮生鮪魚與清爽醬料，口感俐落迷人。"
+            },
+            {
+              "zhName": "鮮蝦酸橘汁冷盤",
+              "enName": "Prawn Ceviche",
+              "priceNzd": "NZ$28",
+              "nzdValue": 28,
+              "tags": ["清爽", "海鮮"],
+              "desc": "鮮甜蝦仁以柑橘酸香醃漬，夏天夜晚吃起來極為消暑。"
+            },
+            {
+              "zhName": "堅果辣油炸雞翅",
+              "enName": "Chicken Wings w/ Salsa Macha",
+              "priceNzd": "NZ$24",
+              "nzdValue": 24,
+              "tags": ["微辣", "下酒"],
+              "desc": "香酥雞翅拌上墨西哥超香的堅果辣椒油（Salsa Macha），鹹香帶勁。"
+            },
+            {
+              "zhName": "現炸手工玉米片佐酪梨醬",
+              "enName": "Housemade Corn Chips w/ Guacamole",
+              "priceNzd": "NZ$22",
+              "nzdValue": 22,
+              "tags": ["經典", "無麩質 GF"],
+              "desc": "現炸厚實玉米脆片配新鮮搗製酪梨醬，配調酒邊聊邊吃停不下來。"
+            },
+            {
+              "zhName": "炭烤蘆筍佐煙燻辣椒奶油",
+              "enName": "Grilled Asparagus w/ Smoked Chilli Butter",
+              "priceNzd": "NZ$22",
+              "nzdValue": 22,
+              "tags": ["季節蔬菜", "微辣"],
+              "desc": "夏季鮮嫩綠蘆筍經直火炭烤，淋上煙燻辣椒奶油香氣撲鼻。"
+            },
+            {
+              "zhName": "酥炸玉米糕薯條",
+              "enName": "Polenta Fries",
+              "priceNzd": "NZ$23",
+              "nzdValue": 23,
+              "tags": ["蛋奶素 V", "人氣"],
+              "desc": "外皮金黃酥脆、內裡綿密香濃的玉米糕條，超唰嘴。"
+            }
+          ]
+        },
+        {
+          "title": "🌮 現壓手工玉米餅 Taco（單顆計價）",
+          "items": [
+            {
+              "zhName": "酥炸鮮魚 Taco",
+              "enName": "Fried Fish Taco",
+              "priceNzd": "NZ$14 / 顆",
+              "nzdValue": 14,
+              "tags": ["招牌", "必點"],
+              "desc": "外酥內嫩的現炸鮮魚塊配清爽高麗菜絲與微辣醬，墨西哥街頭經典王道。"
+            },
+            {
+              "zhName": "鳳梨油封手撕豬肉 Taco",
+              "enName": "Pork Carnitas Taco",
+              "priceNzd": "NZ$14 / 顆",
+              "nzdValue": 14,
+              "tags": ["招牌", "必點"],
+              "desc": "慢煮撕碎的香嫩豬肉，搭香甜鳳梨、新鮮白乳酪（Queso Fresco）與堅果辣油。"
+            },
+            {
+              "zhName": "慢燉牛頰肉 Taco",
+              "enName": "Braised Beef Cheek Taco",
+              "priceNzd": "NZ$14 / 顆",
+              "nzdValue": 14,
+              "tags": ["招牌", "必點", "微辣"],
+              "desc": "入口即化的膠質牛頰肉，佐紅蕃茄辣醬、熟成羊奶起司（Manchego）與墨西哥辣椒。"
+            },
+            {
+              "zhName": "木火炭烤雞肉 Taco",
+              "enName": "Wood-Grilled Chicken Taco",
+              "priceNzd": "NZ$14 / 顆",
+              "nzdValue": 14,
+              "tags": ["人氣"],
+              "desc": "帶木柴煙燻香的炭烤雞肉，搭玉米莎莎、秘魯風味 XO 醬與滑順酪梨。"
+            },
+            {
+              "zhName": "酥脆鷹嘴豆可樂餅 Taco",
+              "enName": "Chickpea Croqueta Taco",
+              "priceNzd": "NZ$14 / 顆",
+              "nzdValue": 14,
+              "tags": ["蛋奶素 V"],
+              "desc": "香料鷹嘴豆酥球配爽口醬汁，素食也能吃得很過癮。"
+            }
+          ]
+        },
+        {
+          "title": "🔥 直火燒烤與共享主餐 (From The Grill & To Share)",
+          "items": [
+            {
+              "zhName": "慢烤皇室牧場羊頸佐莫雷醬",
+              "enName": "Slow Roasted Royalburn Lamb Neck w/ Mole",
+              "priceNzd": "NZ$64",
+              "nzdValue": 64,
+              "tags": ["招牌", "雙人分享"],
+              "desc": "慢烤至軟嫩多汁的在地羊肉，澆上帶可可與數十種香料層次的墨式 Mole 靈魂醬汁。"
+            },
+            {
+              "zhName": "木火直烤全魚",
+              "enName": "Wood Grilled Whole Fish",
+              "priceNzd": "NZ$48",
+              "nzdValue": 48,
+              "tags": ["雙人分享", "海鮮"],
+              "desc": "整尾當季鮮魚木火炭烤，外皮焦香、魚肉鮮嫩多汁。"
+            },
+            {
+              "zhName": "250g 直火肋眼牛排佐青醬",
+              "enName": "Ribeye 250g w/ Chimichurri",
+              "priceNzd": "NZ$52",
+              "nzdValue": 52,
+              "tags": ["人氣"],
+              "desc": "木火直烤五分熟肋眼牛排，配清新酸香的南美草本青醬。"
+            },
+            {
+              "zhName": "木火半雞佐紅椒堅果醬",
+              "enName": "1/2 Free Range Chicken w/ Romesco",
+              "priceNzd": "NZ$50",
+              "nzdValue": 50,
+              "tags": ["雙人分享"],
+              "desc": "炭烤放山半雞，搭配濃郁烤紅椒杏仁醬（Romesco）。"
+            },
+            {
+              "zhName": "杏鮑菇／秀珍菇墨式捲餅",
+              "enName": "Oyster Mushroom Enchiladas",
+              "priceNzd": "NZ$40",
+              "nzdValue": 40,
+              "tags": ["蛋奶素 V"],
+              "desc": "玉米餅捲入炒香菇類再淋上醬汁焗烤，濃郁飽足。"
+            }
+          ]
+        },
+        {
+          "title": "🍟 配菜與甜點 (Sides & Desserts)",
+          "items": [
+            {
+              "zhName": "羽衣甘藍西洋梨沙拉",
+              "enName": "Kale & Pear Salad",
+              "priceNzd": "NZ$16",
+              "nzdValue": 16,
+              "tags": ["清爽", "解膩"],
+              "desc": "爽脆羽衣甘藍配清甜西洋梨，搭配重口味烤肉很剛好。"
+            },
+            {
+              "zhName": "西班牙辣味馬鈴薯塊",
+              "enName": "Patatas Bravas",
+              "priceNzd": "NZ$16",
+              "nzdValue": 16,
+              "tags": ["微辣", "人氣"],
+              "desc": "炸得外酥內綿的馬鈴薯塊，淋上番茄辣醬與蒜味美乃滋。"
+            },
+            {
+              "zhName": "現炸吉拿棒佐巧克力或焦糖牛奶醬",
+              "enName": "Churros w/ Chocolate or Dulce de Leche",
+              "priceNzd": "NZ$18",
+              "nzdValue": 18,
+              "tags": ["招牌", "必點"],
+              "desc": "熱騰騰酥脆肉桂吉拿棒，沾濃郁巧克力醬或南美焦糖牛奶醬超罪惡！"
+            },
+            {
+              "zhName": "焦香巴斯克乳酪蛋糕",
+              "enName": "Basque Cheesecake",
+              "priceNzd": "NZ$18",
+              "nzdValue": 18,
+              "tags": ["人氣"],
+              "desc": "外微焦、內裡半熟流心的濃郁乳酪蛋糕。"
+            },
+            {
+              "zhName": "加泰隆尼亞焦糖布丁",
+              "enName": "Creme Catalan",
+              "priceNzd": "NZ$18",
+              "nzdValue": 18,
+              "tags": ["甜點"],
+              "desc": "帶柑橘與肉桂淡香的脆焦糖手工布丁，清爽版的烤布蕾。"
+            }
+          ]
+        }
+      ]
+    },
+
+    "Treehouse Wānaka": {
+      "shortName": "Treehouse",
+      "city": "瓦納卡",
+      "cuisine": "當代紐西蘭小酒館 × 共享小盤（2026 必比登）",
+      "matchKeywords": ["Treehouse"],
+      "menuUrl": "https://treehousewanaka.nz/menu/",
+      "sourceNote": "Treehouse 菜單依季節頻繁更替（官網以圖片輪播），此處整理米其林指南點名招牌菜與近期常駐人氣品項，現場若遇新菜可直接點 Trust the Chef 或拍照翻譯！",
+      "summaryTitle": "⭐ Treehouse Wānaka 亮點速覽",
+      "summary": "藏身住宅區、連在地人都當私房寶藏的 2026 米其林必比登小酒館！由主廚 Ricardo Le Roux 掌杓、侍酒師 Oscar 操刀酒單，專注南島頂級食材（杜維爾島黑金鮑、Lumina 羊排、南方帝王蟹）。米其林指南直接點名：「初訪者點 Trust the Chef 主廚配餐準沒錯！」",
+      "combos": [
+        {
+          "name": "👨‍🍳 2人無腦首推：Trust the Chef 主廚配餐",
+          "totalNzd": 178,
+          "picks": [
+            { "role": "米其林首推", "zhName": "主廚季節分享套餐（2 位）", "enName": "Trust the Chef Seasonal Menu ×2", "price": "約 NZ$89 / 位" },
+            { "role": "加選微醺", "zhName": "侍酒師精選餐酒搭（或奧塔哥尼格羅尼調酒）", "enName": "Sommelier Wine Pairing / Otago Negroni", "price": "依酒單現場選" }
+          ],
+          "reason": "菜單常換且每道小盤都很精緻，直接交給主廚出 5～6 道當季最得意之作（通常會涵蓋招牌鮑魚小點、鮮魚與羊排），完全零煩惱！"
+        },
+        {
+          "name": "🍷 2人單點必吃精華組",
+          "totalNzd": 135,
+          "picks": [
+            { "role": "必點鎮店", "zhName": "杜維爾島黑金鮑可樂餅", "enName": "D'Urville Island Pāua Croquettes", "price": "約 NZ$20–24" },
+            { "role": "開胃冷盤", "zhName": "青魽魚酸橘漬刺身佐海苔脆片", "enName": "Kingfish Ceviche w/ Nori Crackers", "price": "約 NZ$24" },
+            { "role": "招牌小食", "zhName": "炭烤牛肉串佐紅椒堅果與黑胡椒醬", "enName": "Beef Skewers w/ Romesco & Peppercorn", "price": "約 NZ$24" },
+            { "role": "神級主餐", "zhName": "Lumina 高地小羊排", "enName": "Lumina High Country Lamb Rack", "price": "約 NZ$52–58" }
+          ],
+          "reason": "若現場想自行單點，米其林點名的「黑金鮑可樂餅」與「Lumina 羊排」絕對是必搶雙王牌！"
+        }
+      ],
+      "sections": [
+        {
+          "title": "👨‍🍳 主廚配餐 (Trust the Chef)",
+          "items": [
+            {
+              "zhName": "Trust the Chef 主廚季節配餐（每人）",
+              "enName": "Trust the Chef Seasonal Sharing Menu",
+              "priceNzd": "約 NZ$89 / 位",
+              "nzdValue": 89,
+              "tags": ["米其林首推", "必點"],
+              "desc": "依當日最新鮮的南島食材由主廚設計整套分享菜，涵蓋開胃小點、海鮮、招牌肉類與甜點（可提前告知飲食忌口）。"
+            }
+          ]
+        },
+        {
+          "title": "✨ 招牌開胃與分享小盤 (Signature Small Plates)",
+          "items": [
+            {
+              "zhName": "杜維爾島黑金鮑可樂餅",
+              "enName": "D'Urville Island Pāua Croquettes",
+              "priceNzd": "約 NZ$20–24",
+              "nzdRange": [20, 24],
+              "tags": ["米其林點名", "招牌", "必點"],
+              "desc": "米其林評審大讚「驚為天人」！外酥內鮮的紐西蘭黑金鮑可樂餅，佐生甜辣醬、羅勒乳化醬與清爽茴香。"
+            },
+            {
+              "zhName": "炭烤牛肉串佐紅椒杏仁與黑胡椒醬",
+              "enName": "Beef Skewers w/ Romesco & Peppercorn Sauce",
+              "priceNzd": "約 NZ$22–26",
+              "nzdRange": [22, 26],
+              "tags": ["招牌", "下酒"],
+              "desc": "多汁炭烤牛肉串配烤紅椒堅果醬與濃郁黑胡椒醬，是這家酒館最迷人的直球美味。"
+            },
+            {
+              "zhName": "奧塔哥海岸黑金鮑魚餃",
+              "enName": "Otago Coastline Pāua Dumplings",
+              "priceNzd": "約 NZ$20",
+              "nzdValue": 20,
+              "tags": ["季節常駐", "紐西蘭限定"],
+              "desc": "皮滑餡鮮的手工鮑魚水餃，展現主廚融合亞洲與紐西蘭海味的拿手絕活。"
+            },
+            {
+              "zhName": "青魽魚酸橘漬生魚片佐海苔脆片",
+              "enName": "Kingfish Ceviche w/ Nori Crackers",
+              "priceNzd": "約 NZ$24",
+              "nzdValue": 24,
+              "tags": ["生食", "清爽"],
+              "desc": "份量慷慨的紐西蘭青魽魚（Kingfish）生魚冷盤，搭配香脆海苔米餅超涮嘴。"
+            },
+            {
+              "zhName": "鹿肉與五花肉酥脆可樂餅",
+              "enName": "Crispy Venison & Pork Belly Croquettes",
+              "priceNzd": "約 NZ$19",
+              "nzdValue": 19,
+              "tags": ["人氣小食"],
+              "desc": "融合鹿肉鮮味與豬五花脂香的炸球，酥脆多汁、配紅酒一流。"
+            },
+            {
+              "zhName": "主廚每日創意普切塔烤麵包",
+              "enName": "Daily Special Bruschetta",
+              "priceNzd": "時價",
+              "tags": ["每日限定"],
+              "desc": "廚房每天換花樣的季節配料烤酸種麵包，熟客必問的驚喜小盤。"
+            }
+          ]
+        },
+        {
+          "title": "🥩 招牌主菜與季節珍饈 (Larger Plates & Seasonal)",
+          "items": [
+            {
+              "zhName": "Lumina 高地小羊排",
+              "enName": "Lumina High Country Lamb Rack",
+              "priceNzd": "約 NZ$52–58",
+              "nzdRange": [52, 58],
+              "tags": ["米其林點名", "招牌", "必點"],
+              "desc": "使用被譽為「羊肉界和牛」的紐西蘭 Lumina 頂級高地小羊，軟嫩零羊騷，常佐煙燻醬汁與日曬番茄醬。"
+            },
+            {
+              "zhName": "當日現撈鮮魚（常見南島藍鱈）",
+              "enName": "Market Fish (Often Blue Cod)",
+              "priceNzd": "約 NZ$44–48",
+              "nzdRange": [44, 48],
+              "tags": ["海鮮"],
+              "desc": "香煎南島頂級藍鱈魚或當日漁獲，佐細緻奶油醬汁與季節時蔬。"
+            },
+            {
+              "zhName": "南方帝王蟹季節料理",
+              "enName": "Southern King Crab (Seasonal)",
+              "priceNzd": "時價",
+              "tags": ["米其林點名", "季節限定"],
+              "desc": "主廚偶爾進貨的紐西蘭深海南方帝王蟹，現場菜單若有看到建議直接點！"
+            }
+          ]
+        },
+        {
+          "title": "🍸 酒吧招牌與侍酒推薦 (Drinks)",
+          "items": [
+            {
+              "zhName": "奧塔哥風味尼格羅尼調酒",
+              "enName": "Otago Negroni",
+              "priceNzd": "約 NZ$22",
+              "nzdValue": 22,
+              "tags": ["招牌調酒"],
+              "desc": "融入中奧塔哥在地植物與果香的經典苦甜系調酒，餐前開胃超棒。"
+            },
+            {
+              "zhName": "侍酒師單杯選酒 / 餐酒搭配",
+              "enName": "Sommelier Wine By The Glass / Pairing",
+              "priceNzd": "約 NZ$16–20 / 杯",
+              "nzdRange": [16, 20],
+              "tags": ["高CP值酒單"],
+              "desc": "侍酒師 Oscar 嚴選新舊世界與中奧塔哥黑皮諾（Pinot Noir），單杯價格親切，可以直接請他依菜色推薦！"
+            }
+          ]
+        }
+      ]
+    },
+
+    "Francesca Wānaka": {
+      "shortName": "Francesca",
+      "city": "瓦納卡",
+      "cuisine": "暖心義式小館・窯烤披薩與手工麵（2026 必比登）",
+      "matchKeywords": ["Francesca"],
+      "menuUrl": "https://www.brutohospitality.co.nz/francesca-menus",
+      "sourceNote": "整理自 Francesca Wānaka 官網 2026 菜單（氣氛熱鬧歡樂、份量大方，很適合跨年慶祝微醺！）",
+      "summaryTitle": "⭐ Francesca Wānaka 亮點速覽",
+      "summary": "瓦納卡最具人氣的 2026 米其林必比登義大利餐廳！必吃「膨膨窯烤氣球麵包（Balloon Bread）」、「手工寬麵／麵疙瘩」與「柴火酸種披薩」。2 人點餐黃金比例：1 份氣球麵包＋1 道前菜＋1 盤手工義大利麵＋1 個窯烤披薩（再加一份提拉米蘇就圓滿了）！",
+      "combos": [
+        {
+          "name": "🍕 2人跨年慶祝經典組（麵＋披薩一次滿足）",
+          "totalNzd": 135,
+          "picks": [
+            { "role": "必點招牌", "zhName": "柴火膨膨氣球麵包", "enName": "Balloon Bread", "nzdValue": 14 },
+            { "role": "開胃菜", "zhName": "炙烤章魚佐脆馬鈴薯與辣肉腸醬", "enName": "Octopus w/ Crispy Potato & Nduja", "nzdValue": 31 },
+            { "role": "手工麵", "zhName": "慢燉牛頰肉手工馬鈴薯麵疙瘩", "enName": "Gnocchi w/ Braised Beef Cheek", "nzdValue": 42 },
+            { "role": "窯烤披薩", "zhName": "綜合菇類（或義式辣味臘腸）披薩", "enName": "Funghi / Salami Nduja Pizza", "nzdValue": 35 },
+            { "role": "甜點", "zhName": "經典義式提拉米蘇", "enName": "Tiramisu", "nzdValue": 18 }
+          ],
+          "reason": "人氣菜色全數命中！氣球麵包配前菜、手工麵配披薩，吃不完的披薩打包回去當隔天點心也超讚。"
+        },
+        {
+          "name": "🦞 2人海鮮奢華微醺組",
+          "totalNzd": 138,
+          "picks": [
+            { "role": "前菜", "zhName": "紐西蘭現開鮮生蠔（6 顆）", "enName": "Six Oysters", "nzdValue": 42 },
+            { "role": "冷前菜", "zhName": "青魽魚生魚薄片", "enName": "Kingfish Crudo", "nzdValue": 31 },
+            { "role": "海鮮麵", "zhName": "紐西蘭蛤蜊黑蒜手工寬麵", "enName": "Tagliatelle w/ Tua Tua Clams & Black Garlic", "nzdValue": 43 },
+            { "role": "清爽沙拉", "zhName": "西洋梨藍紋起司沙拉", "enName": "Pear & Gorgonzola Salad", "nzdValue": 20 }
+          ],
+          "reason": "若現場有供應「蒜香奶油半隻紐西蘭龍蝦（Half Crayfish，時價）」，跨年夜很適合直接加點犒賞自己！"
+        }
+      ],
+      "sections": [
+        {
+          "title": "🥖 前菜與開胃小盤 (Starters)",
+          "items": [
+            {
+              "zhName": "柴火膨膨氣球麵包",
+              "enName": "Balloon Bread",
+              "priceNzd": "NZ$14",
+              "nzdValue": 14,
+              "tags": ["招牌", "必點"],
+              "desc": "高溫柴火烤到像氣球一樣圓滾滾的中空脆皮義式薄餅，上桌超吸睛，沾橄欖油或前菜醬汁超好吃！"
+            },
+            {
+              "zhName": "炙烤章魚佐脆馬鈴薯與辣味抹腸醬",
+              "enName": "Octopus w/ Crispy Potato & Nduja",
+              "priceNzd": "NZ$31",
+              "nzdValue": 31,
+              "tags": ["招牌", "微辣"],
+              "desc": "嫩彈烤章魚配酥脆馬鈴薯與南義香辣 Nduja 肉醬，香氣濃烈非常配氣泡酒。"
+            },
+            {
+              "zhName": "青魽魚義式生魚薄片",
+              "enName": "Kingfish Crudo",
+              "priceNzd": "NZ$31",
+              "nzdValue": 31,
+              "tags": ["生食", "清爽"],
+              "desc": "新鮮紐西蘭青魽魚切薄片，搭柑橘與初榨橄欖油，清雅鮮甜。"
+            },
+            {
+              "zhName": "炭烤茄子佐絲綢乳酪與石榴",
+              "enName": "Charred Eggplant w/ Stracciatella & Pomegranate",
+              "priceNzd": "NZ$29",
+              "nzdValue": 29,
+              "tags": ["蛋奶素 V", "人氣"],
+              "desc": "煙燻軟嫩烤茄子配濃滑絲綢乳酪與爆汁石榴籽，視覺味覺都滿分。"
+            },
+            {
+              "zhName": "南島鹿肉丸",
+              "enName": "Venison Meatball",
+              "priceNzd": "NZ$27",
+              "nzdValue": 27,
+              "tags": ["在地特色"],
+              "desc": "紮實多汁的義式紅醬燉鹿肉丸，很適合拿氣球麵包沾醬吃。"
+            },
+            {
+              "zhName": "豬肩肉地瓜可樂餅",
+              "enName": "Pork Shoulder Croquettes w/ Kumara",
+              "priceNzd": "NZ$24",
+              "nzdValue": 24,
+              "tags": ["酥脆"],
+              "desc": "慢燉豬肩肉結合紐西蘭地瓜的酥炸小點。"
+            },
+            {
+              "zhName": "紐西蘭生蠔（6 顆）",
+              "enName": "Six Oysters",
+              "priceNzd": "NZ$42",
+              "nzdValue": 42,
+              "tags": ["生食", "海鮮"],
+              "desc": "新鮮現開生蠔半打，清爽海味。"
+            },
+            {
+              "zhName": "義式醃漬橄欖",
+              "enName": "Marinated Olives",
+              "priceNzd": "NZ$16",
+              "nzdValue": 16,
+              "tags": ["下酒"],
+              "desc": "香料橄欖油醃漬綜合橄欖。"
+            }
+          ]
+        },
+        {
+          "title": "🍝 手工義大利麵與海鮮主餐 (Mains)",
+          "items": [
+            {
+              "zhName": "慢燉牛頰肉手工馬鈴薯麵疙瘩",
+              "enName": "Pasta Gnocchi w/ Braised Beef Cheek & Gremolata",
+              "priceNzd": "NZ$42",
+              "nzdValue": 42,
+              "tags": ["招牌", "必點"],
+              "desc": "鬆軟手工馬鈴薯麵疙瘩拌入軟爛濃郁的慢燉牛頰肉，撒上檸檬皮蒜香歐芹末（Gremolata）提鮮解膩。"
+            },
+            {
+              "zhName": "紐西蘭蛤蜊黑蒜手工寬麵",
+              "enName": "Pasta Tagliatelle w/ Tua Tua Clams & Black Garlic",
+              "priceNzd": "NZ$43",
+              "nzdValue": 43,
+              "tags": ["必點", "紐西蘭限定"],
+              "desc": "彈牙寬麵融合紐西蘭特有海濱蛤蜊（Tua Tua）鮮汁與甘甜黑蒜，滿滿大海風味。"
+            },
+            {
+              "zhName": "手撕羊肉波隆那醬義式捲麵",
+              "enName": "Pasta Radiatori w/ Pulled Lamb Bolognese & Guanciale",
+              "priceNzd": "NZ$44",
+              "nzdValue": 44,
+              "tags": ["濃郁"],
+              "desc": "造型像小散熱片、超會吸醬汁的 Radiatori 手工麵，拌滿慢燉手撕羊絞肉與脆豬頰肉（Guanciale）。"
+            },
+            {
+              "zhName": "布拉塔乳酪榛果手工麻花麵",
+              "enName": "Pasta Casarecce w/ Burrata & Hazelnut",
+              "priceNzd": "NZ$43",
+              "nzdValue": 43,
+              "tags": ["蛋奶素 V", "香濃"],
+              "desc": "滑順爆漿布拉塔起司與烤榛果碎拌入捲曲手工麵，奶香堅果香兼具。"
+            },
+            {
+              "zhName": "牛肝菌與秀珍菇義式燉飯",
+              "enName": "Risotto w/ Oyster Mushroom & Porcini",
+              "priceNzd": "NZ$39",
+              "nzdValue": 39,
+              "tags": ["蛋奶素 V"],
+              "desc": "保留米心的經典北義菇類燉飯，菌菇香氣濃郁。"
+            },
+            {
+              "zhName": "蒜香奶油烤半隻紐西蘭龍蝦",
+              "enName": "Half Crayfish w/ Garlic Butter",
+              "priceNzd": "時價 (MP)",
+              "tags": ["奢華慶祝", "海鮮"],
+              "desc": "紐西蘭必吃在地岩龍蝦（Crayfish）淋上蒜味奶油香烤，跨年想加菜時可直接問店員今日價格！"
+            }
+          ]
+        },
+        {
+          "title": "🍕 柴火窯烤披薩 (Pizze)",
+          "items": [
+            {
+              "zhName": "經典瑪格麗特披薩",
+              "enName": "Margherita",
+              "priceNzd": "NZ$30",
+              "nzdValue": 30,
+              "tags": ["經典", "蛋奶素 V"],
+              "desc": "番茄紅醬、新鮮莫札瑞拉起司與羅勒葉，最能吃出窯烤餅皮香氣（可 +NZ$16 升級整顆布拉塔起司！）。"
+            },
+            {
+              "zhName": "義式臘腸與辣肉腸醬披薩",
+              "enName": "Salami w/ Nduja",
+              "priceNzd": "NZ$35",
+              "nzdValue": 35,
+              "tags": ["招牌", "微辣"],
+              "desc": "鹹香義式臘腸搭南義微辣 Nduja 豬肉抹醬，香氣十足最受肉食控歡迎。"
+            },
+            {
+              "zhName": "綜合蕈菇披薩",
+              "enName": "Funghi",
+              "priceNzd": "NZ$33",
+              "nzdValue": 33,
+              "tags": ["人氣", "蛋奶素 V"],
+              "desc": "大量烤香綜合菇類搭配融化起司，溫潤耐吃。"
+            },
+            {
+              "zhName": "煙燻鮭魚與鮭魚卵披薩",
+              "enName": "Salmon w/ Salmon Caviar",
+              "priceNzd": "NZ$42",
+              "nzdValue": 42,
+              "tags": ["奢華", "海鮮"],
+              "desc": "鮮嫩紐西蘭鮭魚鋪上啵啵爆漿的鮭魚卵，派對感十足。"
+            },
+            {
+              "zhName": "中奧塔哥羊香腸披薩",
+              "enName": "Lamb Sausage",
+              "priceNzd": "NZ$34",
+              "nzdValue": 34,
+              "tags": ["在地風味"],
+              "desc": "紐西蘭風味手工羊肉香腸，香氣飽滿不膩。"
+            },
+            {
+              "zhName": "義式梅花熟成火腿披薩",
+              "enName": "Coppa",
+              "priceNzd": "NZ$35",
+              "nzdValue": 35,
+              "tags": ["經典"],
+              "desc": "熟成 Coppa 火腿片烤出油脂香氣，鹹香迷人。"
+            },
+            {
+              "zhName": "四種起司佐栗子披薩",
+              "enName": "Quattro Formaggi w/ Chestnuts",
+              "priceNzd": "NZ$34",
+              "nzdValue": 34,
+              "tags": ["起司控", "蛋奶素 V"],
+              "desc": "四款義大利起司濃郁交融，點綴香甜烤栗子超有層次。"
+            }
+          ]
+        },
+        {
+          "title": "🥗 配菜與義式甜點 (Sides & Desserts)",
+          "items": [
+            {
+              "zhName": "西洋梨藍紋起司沙拉",
+              "enName": "Pear & Gorgonzola Salad",
+              "priceNzd": "NZ$20",
+              "nzdValue": 20,
+              "tags": ["清爽"],
+              "desc": "多汁西洋梨與鹹香藍紋乳酪，完美平衡披薩與麵食。"
+            },
+            {
+              "zhName": "炭烤蘆筍佐開心果杏仁冷醬",
+              "enName": "Asparagus w/ Pistachio Ajo Blanco",
+              "priceNzd": "NZ$20",
+              "nzdValue": 20,
+              "tags": ["季節蔬菜"],
+              "desc": "嫩脆綠蘆筍配開心果杏仁白蒜醬。"
+            },
+            {
+              "zhName": "松露帕瑪森脆薯",
+              "enName": "Fries",
+              "priceNzd": "NZ$14",
+              "nzdValue": 14,
+              "tags": ["配酒"],
+              "desc": "現炸酥脆薯條，簡單唰嘴。"
+            },
+            {
+              "zhName": "義式經典提拉米蘇",
+              "enName": "Tiramisu",
+              "priceNzd": "NZ$18",
+              "nzdValue": 18,
+              "tags": ["招牌", "必點"],
+              "desc": "香醇馬斯卡彭與咖啡酒手指餅乾，完美收尾。"
+            },
+            {
+              "zhName": "義式杏仁奶油派",
+              "enName": "Frangipane",
+              "priceNzd": "NZ$19",
+              "nzdValue": 19,
+              "tags": ["甜點"],
+              "desc": "外酥內濕潤的杏仁奶油烤派佐季節水果或鮮奶油。"
+            },
+            {
+              "zhName": "手工義式泡芙",
+              "enName": "Profiterole",
+              "priceNzd": "NZ$11",
+              "nzdValue": 11,
+              "tags": ["小份甜點"],
+              "desc": "吃太飽又想來口甜食時的完美輕甜點。"
+            },
+            {
+              "zhName": "阿芙佳朵",
+              "enName": "Affogato",
+              "priceNzd": "NZ$18",
+              "nzdValue": 18,
+              "tags": ["咖啡甜點"],
+              "desc": "義式濃縮淋上冰涼冰淇淋，提神又滿足。"
+            }
+          ]
+        }
+      ]
+    },
+
+    "King of Snake": {
+      "shortName": "King of Snake",
+      "city": "基督城",
+      "cuisine": "摩登東南亞 × 亞洲精緻餐酒館（河畔高質感收尾）",
+      "matchKeywords": ["King of Snake"],
+      "menuUrl": "https://www.kingofsnake.co.nz/",
+      "sourceNote": "整理自 King of Snake 近期菜單（採全桌共享制；價位可能微調，請以現場菜單為準）",
+      "summaryTitle": "⭐ King of Snake 亮點速覽",
+      "summary": "基督城雅芳河畔最具代表性的摩登亞洲餐酒館！吃了十幾天西餐後，在回程前一晚來這裡大吃「脆皮焦糖柑橘烤鴨」、「XO醬雲灣蛤蜊」、「檳城咖哩牛頰」與「香烤椰子菠菜葉」，絕對讓台灣胃超級療癒！2 人建議點 2～3 道小盤＋2 道主菜＋白飯共享。",
+      "combos": [
+        {
+          "name": "🦆 2人慶功必點黃金組（台灣胃最愛）",
+          "totalNzd": 145,
+          "picks": [
+            { "role": "必吃一口", "zhName": "香烤椰子花生菠菜葉（點 2 份）", "enName": "Roasted Coconut Spinach Leaf ×2", "nzdValue": 14 },
+            { "role": "必點前菜", "zhName": "阿卡羅阿生鮭魚佐白味增魚子醬", "enName": "Blade Cut Akaroa Salmon", "nzdValue": 28 },
+            { "role": "鎮店招牌", "zhName": "酥脆焦糖柑橘半鴨", "enName": "Crispy Pressed Half Duck", "nzdValue": 45 },
+            { "role": "濃郁主菜", "zhName": "檳城咖哩慢燉牛頰肉", "enName": "Penang Curry of Beef Cheeks", "nzdValue": 39.5 },
+            { "role": "清爽時蔬", "zhName": "鍋氣快炒季節青菜", "enName": "Stir Fried Greens", "nzdValue": 17.5 }
+          ],
+          "reason": "從一口驚豔的泰式 Miang Kham 菠菜葉開始，接棒南島頂級鮭魚、焦糖脆皮鴨與入口即化咖哩牛頰，旅程最終夜滿分收官！"
+        },
+        {
+          "name": "🌶️ 2人海陸香辣過癮組",
+          "totalNzd": 143,
+          "picks": [
+            { "role": "下酒前菜", "zhName": "蜜汁脆牛雲吞", "enName": "Sticky Beef Wontons", "nzdValue": 13.5 },
+            { "role": "海鮮招牌", "zhName": "招牌 XO 醬炒雲灣蛤蜊", "enName": "Cloudy Bay Clams w/ KOS XO Sauce", "nzdValue": 33 },
+            { "role": "人氣肉類", "zhName": "川味爆炒小羊菲力（或叉燒脆皮五花）", "enName": "Stir Fried Sichuan Lamb Loin", "nzdValue": 44 },
+            { "role": "必吃海味", "zhName": "香辣炒大蝦", "enName": "Stir Fried Chilli Prawns", "nzdValue": 38.5 },
+            { "role": "壓軸甜點", "zhName": "椰奶萊姆布丁", "enName": "Lime Pudding", "nzdValue": 18 }
+          ],
+          "reason": "喜歡香辣鍋氣與海鮮必選！雲灣蛤蜊（Cloudy Bay Clams）是紐西蘭出口頂級貝類，搭店內自製 XO 醬鮮度爆表。"
+        }
+      ],
+      "sections": [
+        {
+          "title": "🥢 精緻小盤與前菜 (Small Plates & Starters)",
+          "items": [
+            {
+              "zhName": "香烤椰子花生菠菜葉（每片）",
+              "enName": "Roasted Coconut Spinach Leaf",
+              "priceNzd": "NZ$7 / 片",
+              "nzdValue": 7,
+              "tags": ["招牌", "必點", "一口驚豔"],
+              "desc": "靈感來自泰式 Miang Kham！鮮嫩葉片包入烤椰絲、花生、薑丁、萊姆與酸甜焦糖醬，一口塞進嘴裡滋味大爆發，建議每人來 1 片。"
+            },
+            {
+              "zhName": "阿卡羅阿帝王鮭薄片佐白味增魚子醬",
+              "enName": "Blade Cut Akaroa Salmon",
+              "priceNzd": "NZ$28",
+              "nzdValue": 28,
+              "tags": ["招牌", "必點", "生食"],
+              "desc": "基督城旁 Akaroa 海灣飼養的頂級鮭魚，佐絲滑白味增醬與鮮鹹魚子醬，肥美清爽。"
+            },
+            {
+              "zhName": "招牌 XO 醬爆炒雲灣蛤蜊",
+              "enName": "Cloudy Bay Clams w/ KOS XO Sauce",
+              "priceNzd": "約 NZ$33",
+              "nzdValue": 33,
+              "tags": ["招牌", "海鮮", "微辣"],
+              "desc": "飽滿鮮甜的紐西蘭雲灣蛤蜊以主廚秘製干貝 XO 醬大火快炒，香氣逼人。"
+            },
+            {
+              "zhName": "蜜汁香脆牛肉雲吞",
+              "enName": "Sticky Beef Wontons",
+              "priceNzd": "NZ$13.5",
+              "nzdValue": 13.5,
+              "tags": ["人氣", "高CP值"],
+              "desc": "炸至金黃酥脆的牛肉雲吞裹上鹹甜香辣醬汁，開胃又討喜（亦有豬肉版 NZ$13.5）。"
+            },
+            {
+              "zhName": "柑橘漬黃鰭鮪魚椰子沙拉",
+              "enName": "Mandarin Marinated Yellow Fin Tuna & Coconut Salad",
+              "priceNzd": "NZ$34",
+              "nzdValue": 34,
+              "tags": ["生食", "清爽"],
+              "desc": "鮮嫩生鮪魚配柑橘果香與香烤椰絲沙拉，層次豐富。"
+            },
+            {
+              "zhName": "川味酥炸花枝",
+              "enName": "Crispy Squid w/ Sichuan Sauce",
+              "priceNzd": "NZ$20",
+              "nzdValue": 20,
+              "tags": ["微辣", "下酒"],
+              "desc": "外酥內軟的炸花枝搭香麻川味沾醬，配啤酒或白酒絕佳。"
+            },
+            {
+              "zhName": "泰式檸檬葉奶油炸米球",
+              "enName": "Fried Rice Balls w/ Kaffir Lime Cream",
+              "priceNzd": "NZ$16.5",
+              "nzdValue": 16.5,
+              "tags": ["特色"],
+              "desc": "外脆內糯的香料炸飯糰，沾清香檸檬葉奶油醬超涮嘴。"
+            },
+            {
+              "zhName": "香料醃烤雞翅",
+              "enName": "Marinated Chicken Wings",
+              "priceNzd": "NZ$19",
+              "nzdValue": 19,
+              "tags": ["下酒"],
+              "desc": "亞式香料入味的吮指炸雞翅。"
+            }
+          ]
+        },
+        {
+          "title": "🦆 禽肉與豬牛羊主菜 (Mains)",
+          "items": [
+            {
+              "zhName": "焦糖柑橘醬酥脆壓烤半鴨",
+              "enName": "Crispy Pressed Half Duck",
+              "priceNzd": "NZ$45",
+              "nzdValue": 45,
+              "tags": ["鎮店招牌", "必點"],
+              "desc": "King of Snake 靈魂名菜！鴨皮酥脆如餅乾、鴨肉多汁不柴，澆上酸甜迷人的焦糖柑橘醬，幾乎每桌必點！"
+            },
+            {
+              "zhName": "檳城咖哩慢燉牛頰肉",
+              "enName": "Penang Curry of Beef Cheeks",
+              "priceNzd": "NZ$39.5",
+              "nzdValue": 39.5,
+              "tags": ["招牌", "必點", "下飯"],
+              "desc": "燉煮至用湯匙就能輕易切開的膠質牛頰肉，融入香濃堅果椰香檳城咖哩，超級下飯。"
+            },
+            {
+              "zhName": "川味爆炒小羊菲力",
+              "enName": "Stir Fried Sichuan Lamb Loin",
+              "priceNzd": "NZ$44",
+              "nzdValue": 44,
+              "tags": ["香辣", "南島羊肉"],
+              "desc": "大火快炒軟嫩紐西蘭羊腰肉，帶椒麻與蔥爆鍋氣，喜歡重口味必試。"
+            },
+            {
+              "zhName": "叉燒風味脆皮烤五花肉",
+              "enName": "Crispy Roast Pork Belly (Chashu Style)",
+              "priceNzd": "NZ$39",
+              "nzdValue": 39,
+              "tags": ["人氣", "邪惡美味"],
+              "desc": "港式脆皮烤豬五花結合蜜汁叉燒甜香，皮脆肉香超滿足。"
+            },
+            {
+              "zhName": "宮保雞丁（精緻版）",
+              "enName": "Kung Pao Chicken",
+              "priceNzd": "NZ$33.5",
+              "nzdValue": 33.5,
+              "tags": ["微辣", "經典"],
+              "desc": "香酥花生、乾辣椒與滑嫩雞丁快炒，酸甜鹹香平衡得恰到好處。"
+            },
+            {
+              "zhName": "瓦卡努伊頂級牛肉快炒",
+              "enName": "Stir Fried Prime Wakanui Beef",
+              "priceNzd": "NZ$34",
+              "nzdValue": 34,
+              "tags": ["在地頂級牛"],
+              "desc": "使用坎特伯雷知名的穀飼 Wakanui 頂級牛肉大火爆炒，軟嫩多汁。"
+            },
+            {
+              "zhName": "泰式紅咖哩鴨肉",
+              "enName": "Red Curry of Duck",
+              "priceNzd": "NZ$41",
+              "nzdValue": 41,
+              "tags": ["微辣", "濃郁"],
+              "desc": "香嫩烤鴨浸潤在濃醇微辣的泰式紅咖哩椰奶醬中。"
+            },
+            {
+              "zhName": "香脆半雞",
+              "enName": "Crispy Skin Half Chicken",
+              "priceNzd": "NZ$32.5",
+              "nzdValue": 32.5,
+              "tags": ["不辣推薦"],
+              "desc": "皮脆肉嫩的亞式脆皮半雞，適合不想吃辣的人。"
+            }
+          ]
+        },
+        {
+          "title": "🦐 海鮮、蔬菜與甜點 (Seafood, Greens & Dessert)",
+          "items": [
+            {
+              "zhName": "香辣蒜蓉炒大蝦",
+              "enName": "Stir Fried Chilli Prawns",
+              "priceNzd": "NZ$38.5",
+              "nzdValue": 38.5,
+              "tags": ["微辣", "海鮮"],
+              "desc": "大隻彈牙鮮蝦與香辣醬汁快炒，鑊氣十足。"
+            },
+            {
+              "zhName": "鮮蝦泰式炒河粉",
+              "enName": "Prawn Pad Thai",
+              "priceNzd": "NZ$39",
+              "nzdValue": 39,
+              "tags": ["主食"],
+              "desc": "酸甜羅望子醬、花生碎與大蝦拌炒的經典泰式炒河粉。"
+            },
+            {
+              "zhName": "川味酥炸豆腐",
+              "enName": "Sichuan Fried Tofu",
+              "priceNzd": "NZ$19.5",
+              "nzdValue": 19.5,
+              "tags": ["蛋奶素 V", "微辣"],
+              "desc": "外脆內嫩的炸豆腐裹上香麻醬料，素食或配菜都很棒。"
+            },
+            {
+              "zhName": "鍋氣快炒季節時蔬",
+              "enName": "Stir Fried Greens",
+              "priceNzd": "NZ$17.5",
+              "nzdValue": 17.5,
+              "tags": ["解膩", "必配"],
+              "desc": "熱騰騰蒜香清炒亞洲青菜，讓久違青菜的味蕾超感動。"
+            },
+            {
+              "zhName": "椰奶萊姆布丁",
+              "enName": "Lime Pudding",
+              "priceNzd": "約 NZ$18",
+              "nzdValue": 18,
+              "tags": ["招牌", "清爽甜點"],
+              "desc": "清香酸甜的柑橘萊姆風味搭滑順椰奶，吃完重口味亞洲菜來一口超級解膩！"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

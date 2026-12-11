@@ -1596,6 +1596,99 @@ a {
   color: var(--text-secondary);
 }
 
+/* Preloaded Booked Restaurant Menus */
+.booked-menus-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 13px 14px 10px;
+  margin-bottom: 12px;
+  box-shadow: var(--shadow-sm);
+}
 
+.booked-menus-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 9px;
+}
 
+.booked-menus-title {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 800;
+  color: var(--text);
+}
 
+.booked-menus-sub {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.booked-menu-pill {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 12px;
+  border-radius: 13px;
+  border: 1px solid rgba(10, 123, 140, 0.25);
+  background: var(--accent-soft);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  min-width: 112px;
+}
+
+.booked-menu-pill:active {
+  transform: scale(0.97);
+}
+
+.booked-menu-pill-date {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.booked-menu-pill-name {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.booked-menu-pill-city {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.chip-btn.menu-chip {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: rgba(10, 123, 140, 0.32);
+  font-weight: 700;
+}
+
+.booked-menu-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--surface-subtle);
+  font-size: 12.5px;
+}
+
+.booked-menu-footer-cta {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}

@@ -65,6 +65,12 @@
       resultText: '',
       errorText: '',
       history: loadJSON(STORAGE_KEYS.menuHistory, [])
+    },
+    bookedMenus: null,
+    bookedMenuView: {
+      key: '',
+      sectionFilter: 'all',
+      holiday15: false
     }
   };
 
@@ -467,6 +473,40 @@
     }
   };
 
+  async function loadBookedMenus() {
+    if (state.bookedMenus) return state.bookedMenus;
+    if (window.__PREVIEW_BOOKED_MENUS__) {
+      state.bookedMenus = window.__PREVIEW_BOOKED_MENUS__;
+      return state.bookedMenus;
+    }
+    try {
+      const res = await fetch('./booked-menus.json');
+      if (!res || !res.ok) return null;
+      const data = await res.json();
+      if (data && data.restaurants) {
+        state.bookedMenus = data;
+        if (state.trip && (state.activeTab === 'food' || state.activeTab === 'itinerary')) {
+          renderMain();
+        }
+      }
+      return state.bookedMenus;
+    } catch {
+      return null;
+    }
+  }
+
+  function findBookedMenuKey(nameOrTitle) {
+    const map = state.bookedMenus?.restaurants;
+    if (!map || !nameOrTitle) return null;
+    if (map[nameOrTitle]) return nameOrTitle;
+    const text = String(nameOrTitle);
+    for (const [key, entry] of Object.entries(map)) {
+      const kws = Array.isArray(entry.matchKeywords) && entry.matchKeywords.length ? entry.matchKeywords : [key];
+      if (kws.some((kw) => kw && text.includes(kw))) return key;
+    }
+    return null;
+  }
+
   function openUnlockedApp(tripData) {
     state.trip = tripData;
     state.activeDayIndex = detectDefaultDayIndex(tripData.days);
@@ -477,6 +517,7 @@
       headerStatus.textContent = `${tripData.meta.dateRange.split(' ')[0]} – 01/03 · ${navigator.onLine ? '已就緒' : '離線模式'}`;
     }
     renderMain();
+    loadBookedMenus();
     WeatherService.prefetchAll(tripData.days, false);
   }
 
@@ -491,7 +532,7 @@
     showToast('已鎖定並清除本機自動登入');
   }
 
-  const APP_VERSION = 'v6';
+  const APP_VERSION = 'v7';
 
   function registerServiceWorker() {
     const badgeText = document.getElementById('offlineText');
@@ -710,14 +751,17 @@
 
         <div class="section-label">當日已訂行程與重點</div>
         <div class="timeline-list">
-          ${d.booked.map((b) => `
+          ${d.booked.map((b) => {
+            const menuKey = findBookedMenuKey(b.title);
+            return `
             <div class="timeline-item">
               <div class="timeline-time">${esc(b.time)}</div>
               <div class="timeline-body">
                 <h4>${esc(b.title)}</h4>
                 <p>${esc(b.detail)}</p>
-                ${(b.code || b.phone || b.address) ? `
+                ${(menuKey || b.code || b.phone || b.address) ? `
                   <div class="action-chips">
+                    ${menuKey ? `<button type="button" class="chip-btn menu-chip" data-open-menu="${esc(menuKey)}">📖 看中文菜單</button>` : ''}
                     ${b.code ? `<button type="button" class="chip-btn code-chip" data-copy="${esc(b.code)}">📋 #${esc(b.code)}</button>` : ''}
                     ${b.phone ? `<a class="chip-btn" href="tel:${esc(b.phone)}">📞 撥號</a>` : ''}
                     ${b.address ? `<a class="chip-btn" href="${buildMapUrl(b.address)}" target="_blank" rel="noopener">📍 地圖</a>` : ''}
@@ -725,7 +769,8 @@
                 ` : ''}
               </div>
             </div>
-          `).join('')}
+          `;
+          }).join('')}
         </div>
 
         <div class="section-label">空檔推薦與順遊建議</div>
@@ -810,6 +855,9 @@
     });
 
     bindCopyButtons(root);
+    root.querySelectorAll('[data-open-menu]').forEach((btn) => {
+      btn.addEventListener('click', () => openBookedMenuModal(btn.dataset.openMenu, true));
+    });
 
     // Keep active day pill centered
     const activePill = root.querySelector('.day-pill.active');
@@ -1094,6 +1142,19 @@
       return r.region === state.foodFilter;
     });
 
+    const bookedWithMenu = trip.restaurants
+      .filter((r) => r.booked && findBookedMenuKey(r.name))
+      .sort((a, b) => {
+        const rank = (bt) => {
+          const m = String(bt || '').match(/(\d{2})\/(\d{2})/);
+          if (!m) return 9999;
+          const mo = Number(m[1]);
+          const da = Number(m[2]);
+          return (mo < 6 ? mo + 12 : mo) * 100 + da;
+        };
+        return rank(a.bookingTime) - rank(b.bookingTime);
+      });
+
     root.innerHTML = `
       <section class="menu-cta-card">
         <div>
@@ -1102,6 +1163,29 @@
         </div>
         <button type="button" class="menu-cta-btn" id="openMenuTransFoodBtn">開啟翻譯</button>
       </section>
+
+      ${bookedWithMenu.length ? `
+        <section class="booked-menus-card">
+          <div class="booked-menus-head">
+            <h3 class="booked-menus-title">📖 已訂 ${bookedWithMenu.length} 間餐廳・中文菜單搶先看</h3>
+            <span class="booked-menus-sub">離線可讀 · 參考用</span>
+          </div>
+          <div class="seg-scroll" style="margin-bottom:0; padding-bottom:4px;">
+            ${bookedWithMenu.map((r) => {
+              const menuKey = findBookedMenuKey(r.name);
+              const entry = state.bookedMenus.restaurants[menuKey];
+              const shortDate = (r.bookingTime || '').split(' ')[0] || '已訂位';
+              return `
+                <button type="button" class="booked-menu-pill" data-open-menu="${esc(menuKey)}">
+                  <span class="booked-menu-pill-date">${esc(shortDate)}${r.michelin ? ' ⭐' : ''}</span>
+                  <span class="booked-menu-pill-name">${esc(entry.shortName || r.name)}</span>
+                  <span class="booked-menu-pill-city">${esc(entry.city || r.region)}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </section>
+      ` : ''}
 
       <details class="card" style="cursor:pointer;">
         <summary style="font-weight:700; font-size:15px; list-style:none; display:flex; justify-content:space-between; align-items:center;">
@@ -1125,7 +1209,9 @@
         `).join('')}
       </div>
 
-      ${filtered.map((r) => `
+      ${filtered.map((r) => {
+        const menuKey = findBookedMenuKey(r.name);
+        return `
         <article class="card">
           <div class="card-header">
             <div>
@@ -1141,16 +1227,26 @@
           </div>
           <p style="margin:6px 0; font-size:13.5px; color:var(--text-secondary);">${esc(r.note)}</p>
           <div class="action-chips">
+            ${menuKey ? `<button type="button" class="chip-btn menu-chip" data-open-menu="${esc(menuKey)}">📖 看中文菜單</button>` : ''}
             ${r.code ? `<button type="button" class="chip-btn code-chip" data-copy="${esc(r.code)}">📋 訂位號 #${esc(r.code)}</button>` : ''}
             ${r.address ? `<a class="chip-btn" href="${buildMapUrl(r.address)}" target="_blank" rel="noopener">🧭 導航</a>` : ''}
             ${r.phone ? `<a class="chip-btn" href="tel:${esc(r.phone)}">📞 電話</a>` : ''}
             ${r.url ? `<a class="chip-btn" href="${esc(r.url)}" target="_blank" rel="noopener">🌐 官網/訂位</a>` : ''}
           </div>
         </article>
-      `).join('')}
+      `;
+      }).join('')}
     `;
 
     document.getElementById('openMenuTransFoodBtn')?.addEventListener('click', openMenuTranslatorModal);
+
+    root.querySelectorAll('[data-open-menu]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const scroller = btn.closest('.seg-scroll');
+        if (scroller && scroller.dataset.wasDragged === '1') return;
+        openBookedMenuModal(btn.dataset.openMenu, true);
+      });
+    });
 
     root.querySelectorAll('[data-food-filter]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1838,16 +1934,35 @@ ${modeInstruction}${noteLine}
     return null;
   }
 
-  function renderMenuOutput(rawText) {
-    const data = parseMenuJson(rawText);
-    if (!data) {
-      return renderSimpleMarkdown(rawText);
+  function computeDynamicTwd(item, fxRate, holiday15) {
+    if (item.priceTwd) return item.priceTwd;
+    if (!fxRate) return '';
+    const mult = holiday15 ? 1.15 : 1;
+    const suffix = holiday15 ? ' 含假日費' : '';
+    if (typeof item.nzdValue === 'number') {
+      const twd = Math.round(item.nzdValue * mult * fxRate);
+      return `約 NT$${twd.toLocaleString()}${suffix}`;
     }
+    if (Array.isArray(item.nzdRange) && item.nzdRange.length === 2) {
+      const lo = Math.round(item.nzdRange[0] * mult * fxRate);
+      const hi = Math.round(item.nzdRange[1] * mult * fxRate);
+      return `約 NT$${lo.toLocaleString()}–${hi.toLocaleString()}${suffix}`;
+    }
+    return '';
+  }
 
-    const highlightWords = ['招牌', '必點', '推薦', '生食', '微辣', '辣'];
+  function renderMenuData(data, opts = {}) {
+    const fxRate = opts.fxRate || 0;
+    const holiday15 = !!opts.holiday15;
+    const mult = holiday15 ? 1.15 : 1;
+    const sectionFilter = opts.sectionFilter || 'all';
+    const highlightWords = ['招牌', '必點', '推薦', '米其林', '生食', '微辣', '辣'];
     let html = '';
 
-    if (data.summary && typeof data.summary === 'string' && data.summary.trim()) {
+    const showSummary = sectionFilter === 'all' || sectionFilter === 'combos';
+    const showCombos = (sectionFilter === 'all' || sectionFilter === 'combos') && Array.isArray(data.combos) && data.combos.length;
+
+    if (showSummary && data.summary && typeof data.summary === 'string' && data.summary.trim()) {
       html += `
         <div class="menu-summary-box">
           <div class="menu-summary-title">${esc(data.summaryTitle || '⭐ 菜單重點速覽')}</div>
@@ -1856,21 +1971,34 @@ ${modeInstruction}${noteLine}
       `;
     }
 
-    if (Array.isArray(data.combos) && data.combos.length) {
+    if (showCombos) {
       html += `
         <div class="menu-section-head">
           <span>👫 推薦搭配組合</span>
           <span style="font-size:11.5px; opacity:0.75;">${data.combos.length} 套</span>
         </div>
         <div class="menu-combo-list">
-          ${data.combos.map((c) => `
+          ${data.combos.map((c) => {
+            let totalStr = c.totalPrice || '';
+            if (!totalStr && typeof c.totalNzd === 'number' && fxRate) {
+              const finalNzd = Math.round(c.totalNzd * mult * 10) / 10;
+              const twd = Math.round(c.totalNzd * mult * fxRate);
+              totalStr = `約 NZ$${finalNzd}（NT$${twd.toLocaleString()}）`;
+            }
+            return `
             <div class="menu-combo-card">
               <div class="menu-combo-head">
                 <div class="menu-combo-name">${esc(c.name || '推薦組合')}</div>
-                ${c.totalPrice ? `<div class="menu-combo-total">${esc(c.totalPrice)}</div>` : ''}
+                ${totalStr ? `<div class="menu-combo-total">${esc(totalStr)}</div>` : ''}
               </div>
               <div class="menu-combo-picks">
-                ${(c.picks || []).map((p) => `
+                ${(c.picks || []).map((p) => {
+                  let pickPrice = p.price || '';
+                  if (!pickPrice && typeof p.nzdValue === 'number') {
+                    const twd = fxRate ? Math.round(p.nzdValue * mult * fxRate) : 0;
+                    pickPrice = twd ? `NZ$${p.nzdValue} ≈ NT$${twd.toLocaleString()}` : `NZ$${p.nzdValue}`;
+                  }
+                  return `
                   <div class="menu-combo-pick">
                     <div class="menu-combo-pick-left">
                       <span class="menu-combo-role">${esc(p.role || '推薦')}</span>
@@ -1879,25 +2007,32 @@ ${modeInstruction}${noteLine}
                         ${p.enName && p.enName !== p.zhName ? `<div class="menu-combo-dish-en">${esc(p.enName)}</div>` : ''}
                       </div>
                     </div>
-                    ${p.price ? `<div class="menu-combo-pick-price">${esc(p.price)}</div>` : ''}
+                    ${pickPrice ? `<div class="menu-combo-pick-price">${esc(pickPrice)}</div>` : ''}
                   </div>
-                `).join('')}
+                `;
+                }).join('')}
               </div>
               ${c.reason ? `<div class="menu-combo-reason">💡 ${esc(c.reason)}</div>` : ''}
             </div>
-          `).join('')}
+          `;
+          }).join('')}
         </div>
       `;
     }
 
-    html += (data.sections || []).map((sec) => `
+    const sectionsToRender = (data.sections || [])
+      .map((sec, idx) => ({ sec, idx }))
+      .filter(({ idx }) => sectionFilter === 'all' || sectionFilter === `sec_${idx}`);
+
+    html += sectionsToRender.map(({ sec }) => `
       <div class="menu-section-head">
         <span>${esc(sec.title || '品項')}</span>
         <span style="font-size:11.5px; opacity:0.75;">${(sec.items || []).length} 項</span>
       </div>
       <div class="menu-dish-list">
         ${(sec.items || []).map((item) => {
-          const hasPrice = !!(item.priceNzd || item.priceTwd);
+          const twdStr = computeDynamicTwd(item, fxRate, holiday15);
+          const hasPrice = !!(item.priceNzd || twdStr);
           const tags = Array.isArray(item.tags) ? item.tags.filter(Boolean) : [];
           return `
             <div class="menu-dish-card">
@@ -1909,7 +2044,7 @@ ${modeInstruction}${noteLine}
                 ${hasPrice ? `
                   <div class="menu-dish-price">
                     ${item.priceNzd ? `<span class="nzd">${esc(item.priceNzd)}</span>` : ''}
-                    ${item.priceTwd ? `<span class="twd">${esc(item.priceTwd)}</span>` : ''}
+                    ${twdStr ? `<span class="twd">${esc(twdStr)}</span>` : ''}
                   </div>
                 ` : ''}
               </div>
@@ -1929,6 +2064,121 @@ ${modeInstruction}${noteLine}
     `).join('');
 
     return html;
+  }
+
+  function renderMenuOutput(rawText) {
+    const data = parseMenuJson(rawText);
+    if (!data) {
+      return renderSimpleMarkdown(rawText);
+    }
+    return renderMenuData(data);
+  }
+
+  function openBookedMenuModal(restaurantKey, resetState = true) {
+    const entry = state.bookedMenus?.restaurants?.[restaurantKey];
+    if (!entry) {
+      showToast('菜單載入中，請稍候再試');
+      loadBookedMenus();
+      return;
+    }
+
+    const tripRest = state.trip?.restaurants?.find((r) => r.name === restaurantKey);
+    const bookingTime = tripRest?.bookingTime || '';
+
+    if (resetState || state.bookedMenuView.key !== restaurantKey) {
+      const isPublicHoliday = bookingTime.includes('12/26') || bookingTime.includes('01/01');
+      state.bookedMenuView = {
+        key: restaurantKey,
+        sectionFilter: 'all',
+        holiday15: isPublicHoliday
+      };
+    }
+
+    const view = state.bookedMenuView;
+    const filterTabs = [
+      { id: 'all', label: '全部菜色' },
+      ...(Array.isArray(entry.combos) && entry.combos.length ? [{ id: 'combos', label: '👫 2人推薦' }] : []),
+      ...(entry.sections || []).map((sec, idx) => ({
+        id: `sec_${idx}`,
+        label: String(sec.title || `分類 ${idx + 1}`).split('(')[0].trim()
+      }))
+    ];
+
+    openModal(`
+      <div class="card-header" style="margin-bottom:8px;">
+        <div>
+          <div style="display:flex; flex-wrap:wrap; gap:5px; margin-bottom:5px;">
+            <span class="badge badge-accent">${esc(entry.city || '')}</span>
+            ${bookingTime ? `<span class="badge badge-ok">✅ 已訂位 ${esc(bookingTime)}</span>` : ''}
+            ${tripRest?.michelin ? `<span class="badge badge-warn">⭐ ${esc(tripRest.michelin)}</span>` : ''}
+          </div>
+          <h3 class="card-title">📖 ${esc(restaurantKey)}</h3>
+          <p class="card-subtitle">${esc(entry.cuisine || '')}</p>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" id="closeModalBtn">關閉</button>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        <div class="alert-box alert-info" style="margin:0; font-size:12.5px;">
+          📌 <strong>參考菜單（離線可讀）：</strong>${esc(entry.sourceNote || '整理自官網與近期菜單，實際菜色與價格請以現場季節菜單為準。')}
+        </div>
+
+        <div class="booked-menu-toolbar">
+          <label class="checkbox-row" style="padding:0; font-size:12.5px;">
+            <input type="checkbox" id="bookedMenuHolidayCb" ${view.holiday15 ? 'checked' : ''} />
+            <span>+15% 假日費試算（匯率 ${esc(state.fx.rate)}）</span>
+          </label>
+          ${entry.menuUrl ? `<a class="chip-btn" href="${esc(entry.menuUrl)}" target="_blank" rel="noopener" style="padding:3px 9px;">🌐 官網原菜單 ↗</a>` : ''}
+        </div>
+
+        <div class="seg-scroll" id="bookedMenuSecTabs" style="margin-bottom:0; padding-bottom:4px;">
+          ${filterTabs.map((t) => `
+            <button type="button" class="seg-btn ${view.sectionFilter === t.id ? 'active' : ''}" data-bm-sec="${esc(t.id)}">
+              ${esc(t.label)}
+            </button>
+          `).join('')}
+        </div>
+
+        <div class="menu-result-box" style="margin-top:0;">
+          ${renderMenuData(entry, {
+            fxRate: state.fx.rate,
+            holiday15: view.holiday15,
+            sectionFilter: view.sectionFilter
+          })}
+        </div>
+
+        <div class="booked-menu-footer-cta">
+          <button type="button" class="btn btn-primary btn-sm" id="jumpToLiveTranslateBtn">
+            📸 現場菜單有換季或新菜？點此拍照即時翻譯
+          </button>
+        </div>
+      </div>
+    `);
+
+    const card = document.getElementById('modalCard');
+    if (resetState && card) card.scrollTop = 0;
+
+    document.getElementById('closeModalBtn')?.addEventListener('click', closeModal);
+
+    const secTabsEl = document.getElementById('bookedMenuSecTabs');
+    if (secTabsEl) enableHorizontalDragAndWheel(secTabsEl);
+
+    card?.querySelectorAll('[data-bm-sec]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (secTabsEl && secTabsEl.dataset.wasDragged === '1') return;
+        view.sectionFilter = btn.dataset.bmSec;
+        openBookedMenuModal(restaurantKey, false);
+      });
+    });
+
+    document.getElementById('bookedMenuHolidayCb')?.addEventListener('change', (e) => {
+      view.holiday15 = e.target.checked;
+      openBookedMenuModal(restaurantKey, false);
+    });
+
+    document.getElementById('jumpToLiveTranslateBtn')?.addEventListener('click', () => {
+      openMenuTranslatorModal();
+    });
   }
 
   function formatMenuPlainText(rawText) {
