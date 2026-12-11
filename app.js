@@ -18,7 +18,10 @@
     quickMemo: 'nz2026_quick_memo_v1',
     fxRate: 'nz2026_fx_rate_v1',
     expenses: 'nz2026_expenses_v1',
-    weatherCache: 'nz2026_weather_cache_v1'
+    weatherCache: 'nz2026_weather_cache_v1',
+    geminiKey: 'nz2026_gemini_key_local_v1',
+    geminiModel: 'nz2026_gemini_model_v1',
+    menuHistory: 'nz2026_menu_history_v1'
   };
 
   const state = {
@@ -50,7 +53,19 @@
     },
     expenses: loadJSON(STORAGE_KEYS.expenses, []),
     weatherCache: loadJSON(STORAGE_KEYS.weatherCache, {}),
-    weatherLoading: false
+    weatherLoading: false,
+    geminiKey: localStorage.getItem(STORAGE_KEYS.geminiKey) || '',
+    geminiModel: localStorage.getItem(STORAGE_KEYS.geminiModel) || 'gemini-4-hydrogen',
+    menu: {
+      mode: 'translate',
+      holiday15: false,
+      extraNote: '',
+      photos: [],
+      loading: false,
+      resultText: '',
+      errorText: '',
+      history: loadJSON(STORAGE_KEYS.menuHistory, [])
+    }
   };
 
   /* ---------- Utilities ---------- */
@@ -1071,6 +1086,14 @@
     });
 
     root.innerHTML = `
+      <section class="menu-cta-card">
+        <div>
+          <h3>📸 拍菜單翻譯（紐西蘭餐酒館專用）</h3>
+          <p>${state.geminiKey ? `已就緒 · 使用 ${esc(state.geminiModel)} 原地直翻` : '支援免費 AI Studio Key 原地直翻，或免 Key 跳轉 Gemini App'}</p>
+        </div>
+        <button type="button" class="menu-cta-btn" id="openMenuTransFoodBtn">開啟翻譯</button>
+      </section>
+
       <details class="card" style="cursor:pointer;">
         <summary style="font-weight:700; font-size:15px; list-style:none; display:flex; justify-content:space-between; align-items:center;">
           <span>🍽️ 自炊、早餐與假日附加費策略備忘</span>
@@ -1117,6 +1140,8 @@
         </article>
       `).join('')}
     `;
+
+    document.getElementById('openMenuTransFoodBtn')?.addEventListener('click', openMenuTranslatorModal);
 
     root.querySelectorAll('[data-food-filter]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1356,6 +1381,40 @@
         </div>
       </article>
 
+      <!-- Gemini Menu Translator Settings -->
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title">📸 AI 拍菜單翻譯設定（Gemini）</h3>
+            <p class="card-subtitle">API Key 只存在這支手機本機，絕不會上傳到 GitHub</p>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" id="openMenuTransToolsBtn">拍菜單</button>
+        </div>
+        <div class="alert-box alert-info" style="margin-bottom:10px; font-size:12.5px;">
+          💡 請到 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="font-weight:700; text-decoration:underline;">Google AI Studio</a> 選<strong>「未綁定計費（Free tier）」的免費專案</strong>建立 Key，即可 0 元使用 <code>gemini-4-hydrogen</code>（若不填 Key 也能使用免 Key 模式跳轉 Gemini App）。
+        </div>
+        <div style="display:flex; flex-direction:column; gap:10px;">
+          <div>
+            <label class="section-label" style="display:block; margin:0 0 4px;">Gemini API Key（本機儲存）</label>
+            <input type="password" id="geminiKeyInput" class="input-field" style="min-height:40px; font-size:14px;" value="${esc(state.geminiKey)}" placeholder="貼上 AIza... 開頭的免費 API Key" autocomplete="off" />
+          </div>
+          <div>
+            <label class="section-label" style="display:block; margin:0 0 4px;">使用模型</label>
+            <select id="geminiModelSelect" class="select-field">
+              <option value="gemini-4-hydrogen" ${state.geminiModel === 'gemini-4-hydrogen' ? 'selected' : ''}>gemini-4-hydrogen（推薦 · 最新高速＋免費層）</option>
+              <option value="gemini-3.5-flash-lite" ${state.geminiModel === 'gemini-3.5-flash-lite' ? 'selected' : ''}>gemini-3.5-flash-lite（極速備用）</option>
+              <option value="gemini-2.5-flash" ${state.geminiModel === 'gemini-2.5-flash' ? 'selected' : ''}>gemini-2.5-flash（舊版備用）</option>
+            </select>
+          </div>
+          <div style="display:flex; flex-wrap:wrap; gap:8px;">
+            <button type="button" class="btn btn-primary btn-sm" id="saveGeminiKeyBtn">💾 儲存本機設定</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="testGeminiKeyBtn">🧪 測試連線</button>
+            ${state.geminiKey ? `<button type="button" class="btn btn-danger btn-sm" id="clearGeminiKeyBtn">清除 Key</button>` : ''}
+          </div>
+          <div id="geminiTestMsg" style="font-size:12.5px;"></div>
+        </div>
+      </article>
+
       <!-- Security & Password Management -->
       <article class="card">
         <h3 class="card-title">🔐 隱私安全與自訂密碼</h3>
@@ -1455,6 +1514,44 @@
       });
     });
 
+    document.getElementById('openMenuTransToolsBtn')?.addEventListener('click', openMenuTranslatorModal);
+    document.getElementById('saveGeminiKeyBtn')?.addEventListener('click', () => {
+      const key = (document.getElementById('geminiKeyInput')?.value || '').trim();
+      const model = document.getElementById('geminiModelSelect')?.value || 'gemini-4-hydrogen';
+      state.geminiKey = key;
+      state.geminiModel = model;
+      localStorage.setItem(STORAGE_KEYS.geminiKey, key);
+      localStorage.setItem(STORAGE_KEYS.geminiModel, model);
+      showToast(key ? `已儲存在本機（模型：${model}）` : '已更新模型設定');
+      renderTools(root);
+    });
+    document.getElementById('clearGeminiKeyBtn')?.addEventListener('click', () => {
+      state.geminiKey = '';
+      localStorage.removeItem(STORAGE_KEYS.geminiKey);
+      showToast('已清除本機 Gemini API Key');
+      renderTools(root);
+    });
+    document.getElementById('testGeminiKeyBtn')?.addEventListener('click', async () => {
+      const key = (document.getElementById('geminiKeyInput')?.value || state.geminiKey || '').trim();
+      const model = document.getElementById('geminiModelSelect')?.value || state.geminiModel;
+      const msgEl = document.getElementById('geminiTestMsg');
+      if (!key) {
+        if (msgEl) { msgEl.style.color = 'var(--danger)'; msgEl.textContent = '請先貼上 Gemini API Key 再測試。'; }
+        return;
+      }
+      if (msgEl) { msgEl.style.color = 'var(--text-muted)'; msgEl.textContent = `連線測試 ${model} 中…`; }
+      try {
+        await callGeminiMenuApi(key, model, '請用繁體中文簡短回覆「連線成功」四個字。', []);
+        state.geminiKey = key;
+        state.geminiModel = model;
+        localStorage.setItem(STORAGE_KEYS.geminiKey, key);
+        localStorage.setItem(STORAGE_KEYS.geminiModel, model);
+        if (msgEl) { msgEl.style.color = 'var(--ok)'; msgEl.textContent = `✅ ${model} 連線成功！已自動儲存於本機。`; }
+      } catch (err) {
+        if (msgEl) { msgEl.style.color = 'var(--danger)'; msgEl.textContent = `❌ ${err.message}`; }
+      }
+    });
+
     document.getElementById('openChangePwdBtn')?.addEventListener('click', openPasswordEncryptModal);
     document.getElementById('lockNowBtn')?.addEventListener('click', () => {
       if (window.__PREVIEW_TRIP_DATA__) {
@@ -1462,6 +1559,422 @@
         return;
       }
       lockApp();
+    });
+  }
+
+  /* ---------- AI Menu Translator (Gemini 4 Hydrogen + Zero-Key Gemini App Mode) ---------- */
+  function compressImageToJpeg(file, maxEdge = 1400, quality = 0.82) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('讀取照片失敗'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('照片格式無法解析'));
+        img.onload = () => {
+          let { width, height } = img;
+          if (width > maxEdge || height > maxEdge) {
+            if (width >= height) {
+              height = Math.round((height * maxEdge) / width);
+              width = maxEdge;
+            } else {
+              width = Math.round((width * maxEdge) / height);
+              height = maxEdge;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+          const dataUrl = canvas.toDataURL('image/jpeg', quality);
+          const base64 = dataUrl.split(',')[1];
+          resolve({ name: file.name || 'menu.jpg', dataUrl, base64, mimeType: 'image/jpeg' });
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function buildMenuPrompt(mode, extraNote, rate, includeHoliday15) {
+    const fxLine = includeHoliday15
+      ? `匯率以 1 NZD ≈ NT$${rate} 計算，並請「加上 15% 紐西蘭國定假日附加費」估算實付台幣（標註含假日費）。`
+      : `匯率以 1 NZD ≈ NT$${rate} 計算，每道菜旁請括號標出約略台幣價格（例：NZ$38 ≈ NT$680）。`;
+
+    const nzContext =
+      `你是一位熟悉紐西蘭南島餐酒館的繁體中文美食嚮導。` +
+      `請留意紐澳用語（例如 Entrée 是前菜不是主菜、Mains 是主餐、Kumara 是紐西蘭地瓜、Venison 是鹿肉、Paua 是鮑魚、Whitebait 是銀魚、GF 無麩質、DF 無乳製品、V 蛋奶素、VG 純素）。${fxLine}`;
+
+    let task = '';
+    if (mode === 'recommend') {
+      task =
+        `請讀這張紐西蘭餐廳菜單照片：\n` +
+        `1. 先依分類快速列出重點菜色：**英文原名｜繁中翻譯｜價格（含台幣換算）**，並用一句白話解釋關鍵食材與烹調方式。\n` +
+        `2. 針對「2 位成人」規劃 1～2 套最推薦、份量剛剛好且不易踩雷的點餐組合（前菜＋主餐＋配菜），說明推薦理由。`;
+    } else if (mode === 'wine') {
+      task =
+        `請讀這張紐西蘭酒單／飲品單照片：\n` +
+        `1. 依類型（紅酒 Pinot Noir / 白酒 Sauvignon Blanc / 氣泡酒 / 精釀啤酒 / 調酒）整理：**原酒名與產區｜繁中風味白話解說（酸度、果香、單寧、甜度）｜單杯或整瓶價格（含台幣換算）**。\n` +
+        `2. 推薦 2～3 款最適合搭配牛排／羊排／海鮮的必試紐西蘭在地酒款。`;
+    } else {
+      task =
+        `請將這張紐西蘭餐廳菜單照片逐項翻譯成台灣習慣的繁體中文：\n` +
+        `- 按菜單原分類整理，格式：**英文原名** — 繁體中文翻譯（NZD 原價 ≈ 約 NT$ 台幣）\n` +
+        `- 每道菜下方用簡短一句白話解釋主要食材、醬汁、生熟度或特色（有 GF/DF/V 標記或辣度／生食請註明）。\n` +
+        `- 最後用 2～3 句總結這份菜單的招牌必點菜色。`;
+    }
+
+    const noteLine = extraNote && extraNote.trim()
+      ? `\n\n旅客額外需求／忌口：${extraNote.trim()}`
+      : '';
+
+    return `${nzContext}\n\n${task}${noteLine}`;
+  }
+
+  async function callGeminiMenuApi(apiKey, model, promptText, photos) {
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    const parts = [{ text: promptText }];
+    (photos || []).forEach((p) => {
+      parts.push({ inlineData: { mimeType: p.mimeType || 'image/jpeg', data: p.base64 } });
+    });
+
+    const body = {
+      contents: [{ role: 'user', parts }]
+    };
+
+    // Gemini 4 models (e.g. gemini-4-hydrogen) default to HIGH thinking; use LOW for fast menu replies
+    if (model.startsWith('gemini-4')) {
+      body.generationConfig = {
+        thinkingConfig: { thinkingLevel: 'LOW' }
+      };
+    }
+
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey
+      },
+      body: JSON.stringify(body)
+    });
+
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const apiMsg = json?.error?.message || `HTTP ${res.status}`;
+      if (res.status === 400 && apiMsg.toLowerCase().includes('api key')) {
+        throw new Error('API Key 格式無效，請重新檢查貼上的內容。');
+      }
+      if (res.status === 403) {
+        throw new Error(`權限被拒絕（403）：請確認此 Key 允許呼叫 Generative Language API 與本網址。(${apiMsg})`);
+      }
+      if (res.status === 429) {
+        throw new Error('免費層短時間請求過多（429），請稍等 30 秒再試，或切換備用模型 / 改用 Gemini App。');
+      }
+      throw new Error(`Gemini 呼叫失敗：${apiMsg}`);
+    }
+
+    const candidate = json?.candidates?.[0];
+    const text = (candidate?.content?.parts || [])
+      .filter((p) => typeof p.text === 'string' && !p.thought)
+      .map((p) => p.text)
+      .join('\n')
+      .trim();
+
+    if (!text) {
+      throw new Error('模型未回傳文字結果，請重拍更清晰的菜單照片試試。');
+    }
+    return text;
+  }
+
+  function renderSimpleMarkdown(mdText) {
+    const lines = esc(mdText).split('\n');
+    let html = '';
+    let inList = false;
+
+    const inlineFmt = (s) =>
+      s
+        .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+        .replace(/`([^`]+)`/g, '<code>$1</code>');
+
+    for (const raw of lines) {
+      const line = raw.trim();
+      if (!line) {
+        if (inList) { html += '</ul>'; inList = false; }
+        continue;
+      }
+      if (/^#{1,4}\s+/.test(line)) {
+        if (inList) { html += '</ul>'; inList = false; }
+        html += `<h4>${inlineFmt(line.replace(/^#{1,4}\s+/, ''))}</h4>`;
+        continue;
+      }
+      if (/^[-*•]\s+/.test(line)) {
+        if (!inList) { html += '<ul>'; inList = true; }
+        html += `<li>${inlineFmt(line.replace(/^[-*•]\s+/, ''))}</li>`;
+        continue;
+      }
+      if (/^\d+\.\s+/.test(line)) {
+        if (!inList) { html += '<ul>'; inList = true; }
+        html += `<li>${inlineFmt(line)}</li>`;
+        continue;
+      }
+      if (inList) { html += '</ul>'; inList = false; }
+      html += `<p>${inlineFmt(line)}</p>`;
+    }
+    if (inList) html += '</ul>';
+    return html;
+  }
+
+  function openMenuTranslatorModal() {
+    const m = state.menu;
+    const modes = [
+      { id: 'translate', label: '🍽️ 菜單翻譯＋台幣' },
+      { id: 'recommend', label: '👫 2人點餐推薦' },
+      { id: 'wine', label: '🍷 酒單解說' }
+    ];
+    const hasKey = !!state.geminiKey;
+
+    openModal(`
+      <div class="card-header">
+        <div>
+          <h3 class="card-title">📸 紐西蘭菜單 AI 翻譯</h3>
+          <p class="card-subtitle">匯率 1 NZD ≈ NT$${esc(state.fx.rate)} · ${hasKey ? `模型 ${esc(state.geminiModel)}` : '未填 API Key（可使用免 Key 模式）'}</p>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" id="closeModalBtn">關閉</button>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        <div class="seg-scroll" style="margin-bottom:0; padding-bottom:4px;">
+          ${modes.map((item) => `
+            <button type="button" class="seg-btn ${m.mode === item.id ? 'active' : ''}" data-menu-mode="${item.id}">
+              ${esc(item.label)}
+            </button>
+          `).join('')}
+        </div>
+
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+          <label class="checkbox-row" style="padding:0; font-size:13px;">
+            <input type="checkbox" id="menuHolidayCb" ${m.holiday15 ? 'checked' : ''} />
+            <span>含 +15% 假日附加費試算（12/26・01/01）</span>
+          </label>
+        </div>
+
+        <input
+          type="text"
+          id="menuExtraInput"
+          class="input-field"
+          style="min-height:40px; font-size:14px;"
+          value="${esc(m.extraNote)}"
+          placeholder="選填備註（例如：不吃生蠔、想找不辣、配黑皮諾…）"
+        />
+
+        <!-- Mode A: In-app Photo Upload & Gemini API -->
+        <div class="menu-upload-row">
+          <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+            📷 直接拍照
+            <input type="file" id="menuCamInput" accept="image/*" capture="environment" class="hidden" />
+          </label>
+          <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+            🖼️ 相簿選圖（最多3張）
+            <input type="file" id="menuAlbumInput" accept="image/*" multiple class="hidden" />
+          </label>
+        </div>
+
+        ${m.photos.length ? `
+          <div class="menu-thumb-grid">
+            ${m.photos.map((p, idx) => `
+              <div class="menu-thumb">
+                <img src="${p.dataUrl}" alt="菜單照片 ${idx + 1}" />
+                <button type="button" class="menu-thumb-del" data-del-photo="${idx}" aria-label="移除照片">✕</button>
+              </div>
+            `).join('')}
+          </div>
+        ` : ''}
+
+        ${hasKey ? `
+          <button type="button" class="btn btn-primary" id="runMenuTranslateBtn" ${m.loading ? 'disabled' : ''}>
+            ${m.loading ? '✨ Gemini 正在解讀菜單（約 3–6 秒）…' : `✨ 立即翻譯（${m.photos.length} 張照片）`}
+          </button>
+        ` : `
+          <details style="border-radius:12px; background:var(--surface-subtle); padding:10px 12px; font-size:13px;">
+            <summary style="cursor:pointer; font-weight:700; color:var(--accent);">🔑 想在這裡原地直翻？點此快速貼上免費 AI Studio Key</summary>
+            <div style="margin-top:8px; display:flex; flex-direction:column; gap:8px;">
+              <div style="font-size:12px; color:var(--text-secondary);">
+                到 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="text-decoration:underline;">Google AI Studio</a> 選<strong>無計費免費專案</strong>建 Key（只存手機本機，絕不上 GitHub）：
+              </div>
+              <div style="display:flex; gap:6px;">
+                <input type="password" id="inlineGeminiKey" class="input-field" style="min-height:38px; font-size:13.5px;" placeholder="貼上 AIza... Key" />
+                <button type="button" class="btn btn-primary btn-sm" id="saveInlineKeyBtn" style="flex-shrink:0;">儲存</button>
+              </div>
+            </div>
+          </details>
+        `}
+
+        <div class="menu-divider">或免 API Key 直接用自己的 Gemini App</div>
+
+        <button type="button" class="btn btn-secondary btn-sm" id="copyPromptOpenGeminiBtn">
+          📋 複製紐西蘭菜單指令並開啟 Gemini App ↗
+        </button>
+
+        ${m.errorText ? `<div class="lock-error">${esc(m.errorText)}</div>` : ''}
+
+        ${m.resultText ? `
+          <div class="menu-result-box">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; padding-bottom:8px; border-bottom:1px solid var(--border);">
+              <strong style="color:var(--accent); font-size:13.5px;">✨ 翻譯結果</strong>
+              <button type="button" class="chip-btn" id="copyMenuResultBtn">📋 複製結果</button>
+            </div>
+            ${renderSimpleMarkdown(m.resultText)}
+          </div>
+        ` : ''}
+
+        ${m.history.length ? `
+          <details style="margin-top:4px;">
+            <summary style="cursor:pointer; font-size:13px; font-weight:700; color:var(--text-muted);">
+              🕘 最近翻譯紀錄（${m.history.length} 筆 · 離線可重看）
+            </summary>
+            <div style="margin-top:8px; display:flex; flex-direction:column; gap:8px;">
+              ${m.history.map((h, i) => `
+                <div style="padding:10px 12px; border-radius:12px; background:var(--surface-subtle); font-size:13px;">
+                  <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                    <strong>${esc(h.title)}</strong>
+                    <div style="display:flex; gap:6px;">
+                      <button type="button" class="chip-btn" data-load-hist="${i}">查看</button>
+                      <button type="button" class="chip-btn" data-del-hist="${i}">✕</button>
+                    </div>
+                  </div>
+                  <div style="font-size:11.5px; color:var(--text-muted); margin-top:2px;">${esc(h.time)} · ${esc(h.model)}</div>
+                </div>
+              `).join('')}
+            </div>
+          </details>
+        ` : ''}
+      </div>
+    `);
+
+    const card = document.getElementById('modalCard');
+    document.getElementById('closeModalBtn')?.addEventListener('click', closeModal);
+
+    card.querySelectorAll('[data-menu-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        m.mode = btn.dataset.menuMode;
+        openMenuTranslatorModal();
+      });
+    });
+
+    document.getElementById('menuHolidayCb')?.addEventListener('change', (e) => {
+      m.holiday15 = e.target.checked;
+    });
+
+    document.getElementById('menuExtraInput')?.addEventListener('input', (e) => {
+      m.extraNote = e.target.value;
+    });
+
+    const handleFiles = async (fileList) => {
+      const files = Array.from(fileList || []);
+      if (!files.length) return;
+      const remaining = Math.max(0, 3 - m.photos.length);
+      if (remaining === 0) {
+        showToast('最多同時選取 3 張照片，請先刪除舊圖');
+        return;
+      }
+      m.errorText = '';
+      showToast('正在壓縮最佳化照片…');
+      for (const f of files.slice(0, remaining)) {
+        try {
+          const compressed = await compressImageToJpeg(f);
+          m.photos.push(compressed);
+        } catch (err) {
+          m.errorText = err.message || '照片處理失敗';
+        }
+      }
+      openMenuTranslatorModal();
+    };
+
+    document.getElementById('menuCamInput')?.addEventListener('change', (e) => handleFiles(e.target.files));
+    document.getElementById('menuAlbumInput')?.addEventListener('change', (e) => handleFiles(e.target.files));
+
+    card.querySelectorAll('[data-del-photo]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        m.photos.splice(Number(btn.dataset.delPhoto), 1);
+        openMenuTranslatorModal();
+      });
+    });
+
+    document.getElementById('saveInlineKeyBtn')?.addEventListener('click', () => {
+      const val = (document.getElementById('inlineGeminiKey')?.value || '').trim();
+      if (!val) { showToast('請先貼上 API Key'); return; }
+      state.geminiKey = val;
+      localStorage.setItem(STORAGE_KEYS.geminiKey, val);
+      showToast('已儲存 API Key 至本機！');
+      openMenuTranslatorModal();
+    });
+
+    document.getElementById('runMenuTranslateBtn')?.addEventListener('click', async () => {
+      if (!m.photos.length) {
+        m.errorText = '請先拍照或從相簿選擇至少 1 張菜單照片！';
+        openMenuTranslatorModal();
+        return;
+      }
+      if (!navigator.onLine) {
+        m.errorText = '目前處於離線狀態，無法呼叫 Gemini API（請待有訊號或連上餐廳 Wi-Fi 後再試）。';
+        openMenuTranslatorModal();
+        return;
+      }
+      m.loading = true;
+      m.errorText = '';
+      openMenuTranslatorModal();
+
+      try {
+        const prompt = buildMenuPrompt(m.mode, m.extraNote, state.fx.rate, m.holiday15);
+        const text = await callGeminiMenuApi(state.geminiKey, state.geminiModel, prompt, m.photos);
+        m.resultText = text;
+        const modeTitleMap = { translate: '菜單翻譯', recommend: '2人點餐推薦', wine: '酒單解說' };
+        const label = m.extraNote.trim() ? `${modeTitleMap[m.mode]} · ${m.extraNote.trim().slice(0, 14)}` : modeTitleMap[m.mode];
+        m.history.unshift({
+          title: label,
+          time: new Date().toLocaleString('zh-TW', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }),
+          model: state.geminiModel,
+          text
+        });
+        m.history = m.history.slice(0, 10);
+        saveJSON(STORAGE_KEYS.menuHistory, m.history);
+      } catch (err) {
+        m.errorText = err.message || '翻譯失敗，請稍後再試。';
+      } finally {
+        m.loading = false;
+        openMenuTranslatorModal();
+      }
+    });
+
+    document.getElementById('copyPromptOpenGeminiBtn')?.addEventListener('click', async () => {
+      const prompt = buildMenuPrompt(m.mode, m.extraNote, state.fx.rate, m.holiday15);
+      await copyText(prompt, '紐西蘭菜單翻譯指令（請到 Gemini App 拍照＋貼上）');
+      setTimeout(() => {
+        window.open('https://gemini.google.com/app', '_blank', 'noopener');
+      }, 350);
+    });
+
+    document.getElementById('copyMenuResultBtn')?.addEventListener('click', () => {
+      copyText(m.resultText, '菜單翻譯結果');
+    });
+
+    card.querySelectorAll('[data-load-hist]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const item = m.history[Number(btn.dataset.loadHist)];
+        if (item) {
+          m.resultText = item.text;
+          m.errorText = '';
+          openMenuTranslatorModal();
+        }
+      });
+    });
+
+    card.querySelectorAll('[data-del-hist]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        m.history.splice(Number(btn.dataset.delHist), 1);
+        saveJSON(STORAGE_KEYS.menuHistory, m.history);
+        openMenuTranslatorModal();
+      });
     });
   }
 
