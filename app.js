@@ -491,7 +491,7 @@
     showToast('已鎖定並清除本機自動登入');
   }
 
-  const APP_VERSION = 'v5';
+  const APP_VERSION = 'v6';
 
   function registerServiceWorker() {
     const badgeText = document.getElementById('offlineText');
@@ -1667,6 +1667,65 @@
     return `${nzContext}\n\n${task}${noteLine}`;
   }
 
+  const MENU_RESPONSE_SCHEMA = {
+    type: 'OBJECT',
+    properties: {
+      summaryTitle: { type: 'STRING' },
+      summary: { type: 'STRING' },
+      combos: {
+        type: 'ARRAY',
+        items: {
+          type: 'OBJECT',
+          properties: {
+            name: { type: 'STRING' },
+            totalPrice: { type: 'STRING' },
+            reason: { type: 'STRING' },
+            picks: {
+              type: 'ARRAY',
+              items: {
+                type: 'OBJECT',
+                properties: {
+                  role: { type: 'STRING' },
+                  zhName: { type: 'STRING' },
+                  enName: { type: 'STRING' },
+                  price: { type: 'STRING' }
+                },
+                required: ['role', 'zhName']
+              }
+            }
+          },
+          required: ['name', 'picks', 'reason']
+        }
+      },
+      sections: {
+        type: 'ARRAY',
+        items: {
+          type: 'OBJECT',
+          properties: {
+            title: { type: 'STRING' },
+            items: {
+              type: 'ARRAY',
+              items: {
+                type: 'OBJECT',
+                properties: {
+                  zhName: { type: 'STRING' },
+                  enName: { type: 'STRING' },
+                  priceNzd: { type: 'STRING' },
+                  priceTwd: { type: 'STRING' },
+                  tags: { type: 'ARRAY', items: { type: 'STRING' } },
+                  desc: { type: 'STRING' }
+                },
+                required: ['zhName', 'desc']
+              }
+            }
+          },
+          required: ['title', 'items']
+        }
+      }
+    },
+    required: ['sections']
+  };
+
   function buildMenuJsonPrompt(mode, extraNote, rate, includeHoliday15) {
     const fxLine = includeHoliday15
       ? `匯率以 1 NZD ≈ NT$${rate} 計算，並「加上 15% 紐西蘭國定假日附加費」估算實付台幣（priceTwd 標註如「約 NT$780 含假日費」）。`
@@ -1674,10 +1733,18 @@
 
     const modeInstruction =
       mode === 'recommend'
-        ? `任務：整理菜單主要品項，並在 summary 欄位針對「2 位成人」規劃 1～2 套最推薦、份量剛剛好且不踩雷的點餐組合（前菜＋主餐＋配菜）與推薦理由。`
+        ? `任務（2人點餐推薦模式）：
+1. 請務必填寫 combos 陣列，規劃 2 套最適合「2 位成人」共享、份量剛剛好且不踩雷的推薦套餐組合（每套列出 picks：前菜 / 主餐 / 配菜 / 甜點，附單品價格、totalPrice 總價含台幣換算、以及簡短 reason 推薦理由）。
+2. summaryTitle 寫「👫 2人點餐小建議」，summary 只寫 1～2 句精簡提醒（不要把套餐清單塞在 summary 裡）。
+3. sections 陣列仍完整分類列出菜單各品項（zhName 簡潔繁中菜名、enName 英文原名、價格、tags、desc 白話食材說明）。`
         : mode === 'wine'
-          ? `任務：整理酒單／飲品單各品項（desc 欄位用白話說明酸度、果香、單寧、甜度與口感），並在 summary 欄位推薦 2～3 款最適合配牛排／羊排／海鮮的紐西蘭必試酒款。`
-          : `任務：將菜單上所有品項逐一分類翻譯成台灣習慣的繁體中文，並在 summary 欄位用 2～3 句總結這份菜單的招牌必點菜色。`;
+          ? `任務（酒單解說模式）：
+1. 請在 combos 陣列規劃 1～2 組推薦酒款搭配（例如「配牛排／羊排推薦」與「配海鮮／清爽推薦」，picks 列出推薦酒名與單杯/瓶價）。
+2. summaryTitle 寫「🍷 選酒速覽」，summary 寫 1～2 句這張酒單特色。
+3. sections 陣列依酒類整理各酒款，desc 用白話說明酸度、果香、單寧、甜度與口感。`
+          : `任務（菜單翻譯模式）：
+1. 請在 sections 陣列將菜單所有品項逐一分類翻譯成台灣習慣的繁體中文（zhName 只放精簡菜名，食材與烹調白話說明放 desc，不可混在一起）。
+2. summaryTitle 寫「⭐ 招牌必點速覽」，summary 用 2 句精簡總結招牌菜；combos 可留空陣列 []。`;
 
     const noteLine = extraNote && extraNote.trim()
       ? `\n旅客額外需求／忌口：${extraNote.trim()}`
@@ -1687,26 +1754,7 @@
 
 ${modeInstruction}${noteLine}
 
-請嚴格只回傳合法 JSON（不要加 markdown 圍欄），格式如下：
-{
-  "summaryTitle": "簡短標題（例如：⭐ 招牌必點速覽 / 👫 2人推薦點餐組合 / 🍷 必試酒款推薦）",
-  "summary": "2～4 句總結或推薦組合",
-  "sections": [
-    {
-      "title": "分類名稱（中英對照，例如：Entrées 前菜 / Mains 主餐）",
-      "items": [
-        {
-          "zhName": "台灣習慣的精簡繁中菜名（不含說明文字）",
-          "enName": "菜單英文原名",
-          "priceNzd": "原價（如 NZ$38；無標價可留空字串）",
-          "priceTwd": "換算台幣（如 約 NT$680；無標價可留空字串）",
-          "tags": ["簡短標籤，最多 3 個，如：招牌、GF、微辣、生食、前菜；沒有可空陣列"],
-          "desc": "1～2 句白話說明主要食材、醬汁、烹調方式或口感特色"
-        }
-      ]
-    }
-  ]
-}`;
+請嚴格依照指定的 JSON Schema 輸出繁體中文結果。`;
   }
 
   async function callGeminiMenuApi(apiKey, model, promptText, photos, expectJson = false) {
@@ -1727,6 +1775,7 @@ ${modeInstruction}${noteLine}
     }
     if (expectJson) {
       genCfg.responseMimeType = 'application/json';
+      genCfg.responseSchema = MENU_RESPONSE_SCHEMA;
     }
     if (Object.keys(genCfg).length) {
       body.generationConfig = genCfg;
@@ -1777,10 +1826,12 @@ ${modeInstruction}${noteLine}
       .replace(/^```\s*/i, '')
       .replace(/```$/i, '')
       .trim();
-    if (!cleaned.startsWith('{')) return null;
+    const startIdx = cleaned.indexOf('{');
+    const endIdx = cleaned.lastIndexOf('}');
+    if (startIdx < 0 || endIdx <= startIdx) return null;
     try {
-      const parsed = JSON.parse(cleaned);
-      if (parsed && Array.isArray(parsed.sections)) return parsed;
+      const parsed = JSON.parse(cleaned.slice(startIdx, endIdx + 1));
+      if (parsed && (Array.isArray(parsed.sections) || Array.isArray(parsed.combos))) return parsed;
     } catch {
       return null;
     }
@@ -1796,11 +1847,45 @@ ${modeInstruction}${noteLine}
     const highlightWords = ['招牌', '必點', '推薦', '生食', '微辣', '辣'];
     let html = '';
 
-    if (data.summary) {
+    if (data.summary && typeof data.summary === 'string' && data.summary.trim()) {
       html += `
         <div class="menu-summary-box">
           <div class="menu-summary-title">${esc(data.summaryTitle || '⭐ 菜單重點速覽')}</div>
-          <div>${esc(data.summary).replace(/\n/g, '<br/>')}</div>
+          <div>${renderSimpleMarkdown(data.summary)}</div>
+        </div>
+      `;
+    }
+
+    if (Array.isArray(data.combos) && data.combos.length) {
+      html += `
+        <div class="menu-section-head">
+          <span>👫 推薦搭配組合</span>
+          <span style="font-size:11.5px; opacity:0.75;">${data.combos.length} 套</span>
+        </div>
+        <div class="menu-combo-list">
+          ${data.combos.map((c) => `
+            <div class="menu-combo-card">
+              <div class="menu-combo-head">
+                <div class="menu-combo-name">${esc(c.name || '推薦組合')}</div>
+                ${c.totalPrice ? `<div class="menu-combo-total">${esc(c.totalPrice)}</div>` : ''}
+              </div>
+              <div class="menu-combo-picks">
+                ${(c.picks || []).map((p) => `
+                  <div class="menu-combo-pick">
+                    <div class="menu-combo-pick-left">
+                      <span class="menu-combo-role">${esc(p.role || '推薦')}</span>
+                      <div>
+                        <div class="menu-combo-dish-zh">${esc(p.zhName || p.enName || '')}</div>
+                        ${p.enName && p.enName !== p.zhName ? `<div class="menu-combo-dish-en">${esc(p.enName)}</div>` : ''}
+                      </div>
+                    </div>
+                    ${p.price ? `<div class="menu-combo-pick-price">${esc(p.price)}</div>` : ''}
+                  </div>
+                `).join('')}
+              </div>
+              ${c.reason ? `<div class="menu-combo-reason">💡 ${esc(c.reason)}</div>` : ''}
+            </div>
+          `).join('')}
         </div>
       `;
     }
@@ -1854,6 +1939,17 @@ ${modeInstruction}${noteLine}
       lines.push(`${data.summaryTitle || '⭐ 菜單重點速覽'}`);
       lines.push(data.summary);
       lines.push('');
+    }
+    if (Array.isArray(data.combos) && data.combos.length) {
+      lines.push('【推薦搭配組合】');
+      data.combos.forEach((c) => {
+        lines.push(`★ ${c.name || ''}${c.totalPrice ? `（${c.totalPrice}）` : ''}`);
+        (c.picks || []).forEach((p) => {
+          lines.push(`  - [${p.role || '推薦'}] ${p.zhName || ''}${p.enName ? ` (${p.enName})` : ''}${p.price ? ` · ${p.price}` : ''}`);
+        });
+        if (c.reason) lines.push(`  理由：${c.reason}`);
+        lines.push('');
+      });
     }
     (data.sections || []).forEach((sec) => {
       lines.push(`【${sec.title || '品項'}】`);
