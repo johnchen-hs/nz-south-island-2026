@@ -22,7 +22,8 @@
     weatherCache: 'nz2026_weather_cache_v1',
     geminiKey: 'nz2026_gemini_key_local_v1',
     geminiModel: 'nz2026_gemini_model_v1',
-    menuHistory: 'nz2026_menu_history_v1'
+    menuHistory: 'nz2026_menu_history_v1',
+    historyLog: 'nz2026_history_guide_log_v1'
   };
 
   const state = {
@@ -76,12 +77,25 @@
       errorText: '',
       history: loadJSON(STORAGE_KEYS.menuHistory, [])
     },
+    historyGuide: {
+      mode: 'architecture',
+      locationHint: '',
+      extraNote: '',
+      photos: [],
+      loading: false,
+      resultText: '',
+      errorText: '',
+      speaking: false,
+      history: loadJSON(STORAGE_KEYS.historyLog, [])
+    },
     bookedMenus: null,
     bookedMenuView: {
       key: '',
       sectionFilter: 'all',
       holiday15: false
-    }
+    },
+    souvenirs: null,
+    souvenirFilter: 'all'
   };
 
   /* ---------- Utilities ---------- */
@@ -607,6 +621,48 @@
     }
   };
 
+  async function loadSouvenirs() {
+    if (state.souvenirs) return state.souvenirs;
+    if (window.__PREVIEW_SOUVENIRS__) {
+      state.souvenirs = window.__PREVIEW_SOUVENIRS__;
+      return state.souvenirs;
+    }
+    try {
+      const res = await fetch('./souvenirs.json');
+      if (!res || !res.ok) return null;
+      const data = await res.json();
+      if (data && Array.isArray(data.regions)) {
+        state.souvenirs = data;
+        if (state.trip && (state.activeTab === 'itinerary' || (state.activeTab === 'checklist' && state.checklistSubtab === 'souvenirs'))) {
+          renderMain();
+        }
+      }
+      return state.souvenirs;
+    } catch {
+      return null;
+    }
+  }
+
+  function findSouvenirRegionForCity(cityStr) {
+    const regions = state.souvenirs?.regions;
+    if (!regions || !cityStr) return null;
+    const text = String(cityStr);
+    let bestReg = null;
+    let bestIdx = Infinity;
+    for (const reg of regions) {
+      if (reg.id === 'supermarket') continue;
+      for (const kw of (reg.matchCities || [])) {
+        if (!kw) continue;
+        const pos = text.indexOf(kw);
+        if (pos >= 0 && pos < bestIdx) {
+          bestIdx = pos;
+          bestReg = reg;
+        }
+      }
+    }
+    return bestReg;
+  }
+
   function openUnlockedApp(tripData) {
     state.trip = tripData;
     state.activeDayIndex = detectDefaultDayIndex(tripData.days);
@@ -618,6 +674,7 @@
     }
     renderMain();
     loadBookedMenus();
+    loadSouvenirs();
     FxService.fetchLatest(false);
     WeatherService.prefetchAll(tripData.days, false);
   }
@@ -633,7 +690,7 @@
     showToast('已鎖定並清除本機自動登入');
   }
 
-  const APP_VERSION = 'v8';
+  const APP_VERSION = 'v9';
 
   function registerServiceWorker() {
     const badgeText = document.getElementById('offlineText');
@@ -729,7 +786,17 @@
     backdrop.classList.remove('hidden');
   }
 
+  function stopHistorySpeech() {
+    state.historyGuide.speaking = false;
+    try {
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    } catch {
+      // Ignore speech synthesis errors
+    }
+  }
+
   function closeModal() {
+    stopHistorySpeech();
     document.getElementById('modalBackdrop')?.classList.add('hidden');
   }
 
@@ -798,6 +865,7 @@
     const d = trip.days[state.activeDayIndex];
     const dayNoteKey = `day_${d.day}`;
     const noteVal = state.dayNotes[dayNoteKey] || '';
+    const daySouvRegion = findSouvenirRegionForCity(d.city);
 
     root.innerHTML = `
       <section class="trip-hero">
@@ -811,6 +879,7 @@
         <div class="hero-meta-row">
           <button type="button" class="hero-action" id="jumpTodayBtn">📍 跳到今天</button>
           <button type="button" class="hero-action" id="toggleMapBtn">🗺️ ${state.showRouteMap ? '隱藏路線圖' : '南島路線圖'}</button>
+          <button type="button" class="hero-action" id="openHistoryHeroBtn">🏛️ 拍建築聽歷史</button>
         </div>
       </section>
 
@@ -840,6 +909,7 @@
         </div>
         <div class="action-chips" style="margin-top:2px; margin-bottom: 12px;">
           <a class="chip-btn" href="${buildMapUrl(d.mapQuery)}" target="_blank" rel="noopener">🧭 導航目的地</a>
+          ${daySouvRegion ? `<button type="button" class="chip-btn menu-chip" id="openDaySouvBtn" data-souv-reg="${esc(daySouvRegion.id)}">🎁 ${esc(daySouvRegion.name)}伴手禮</button>` : ''}
           ${state.activeDayIndex > 0 ? `<button type="button" class="chip-btn" id="prevDayBtn">← 前一天</button>` : ''}
           ${state.activeDayIndex < trip.days.length - 1 ? `<button type="button" class="chip-btn" id="nextDayBtn">下一天 →</button>` : ''}
         </div>
@@ -929,6 +999,16 @@
     document.getElementById('toggleMapBtn')?.addEventListener('click', () => {
       state.showRouteMap = !state.showRouteMap;
       renderItinerary(root);
+    });
+
+    document.getElementById('openHistoryHeroBtn')?.addEventListener('click', () => {
+      const cleanCity = String(d.city || '').replace(/（.*?）/g, '').trim();
+      openHistoryGuideModal(cleanCity);
+    });
+
+    document.getElementById('openDaySouvBtn')?.addEventListener('click', (e) => {
+      const regId = e.currentTarget.dataset.souvReg;
+      openSouvenirRegionModal(regId);
     });
 
     document.getElementById('closeMapBtn')?.addEventListener('click', () => {
@@ -1359,9 +1439,206 @@
     bindCopyButtons(root);
   }
 
-  /* ---------- TAB 4: CHECKLIST ---------- */
+  /* ---------- TAB 4: CHECKLIST & SOUVENIRS ---------- */
+  function renderSouvenirCardHtml(item, regionLabel = '') {
+    const bought = !!state.checks[item.id];
+    const twdStr = computeDynamicTwd(item, state.fx.rate, false);
+    const highlightWords = ['必買', '限定', '不可帶回', '收藏', '酒類'];
+    const tags = Array.isArray(item.tags) ? item.tags : [];
+    return `
+      <div class="souv-card ${bought ? 'bought' : ''}">
+        <div class="souv-top">
+          <label class="souv-check-wrap">
+            <input type="checkbox" data-souv-check="${esc(item.id)}" ${bought ? 'checked' : ''} />
+            <div style="min-width:0; flex:1;">
+              ${regionLabel ? `<span class="badge badge-muted" style="margin-bottom:4px;">${esc(regionLabel)}</span>` : ''}
+              <div class="souv-name">${esc(item.name)}</div>
+              ${item.enName ? `<div class="souv-en">${esc(item.enName)}</div>` : ''}
+            </div>
+          </label>
+          ${(item.priceNzd || twdStr) ? `
+            <div class="menu-dish-price">
+              ${item.priceNzd ? `<span class="nzd">${esc(item.priceNzd)}</span>` : ''}
+              ${twdStr ? `<span class="twd">${esc(twdStr)}</span>` : ''}
+            </div>
+          ` : ''}
+        </div>
+        ${tags.length ? `
+          <div class="menu-dish-tags">
+            ${tags.map((t) => {
+              const isHi = highlightWords.some((w) => String(t).includes(w));
+              return `<span class="menu-dish-tag ${isHi ? 'highlight' : ''}">${esc(t)}</span>`;
+            }).join('')}
+          </div>
+        ` : ''}
+        ${item.desc ? `<div class="menu-dish-desc">${esc(item.desc)}</div>` : ''}
+        <div class="souv-where">🏪 哪裡買：${esc(item.where || '')}</div>
+        ${item.mapQuery ? `
+          <div class="action-chips" style="margin-top:6px;">
+            <a class="chip-btn" href="${buildMapUrl(item.mapQuery)}" target="_blank" rel="noopener">🧭 導航去買</a>
+          </div>
+        ` : ''}
+      </div>
+    `;
+  }
+
+  function openSouvenirRegionModal(regionId) {
+    const data = state.souvenirs;
+    if (!data || !Array.isArray(data.regions)) {
+      showToast('伴手禮指南載入中，請稍候再試');
+      loadSouvenirs();
+      return;
+    }
+    const reg = data.regions.find((r) => r.id === regionId) || data.regions[0];
+    if (!reg) return;
+
+    openModal(`
+      <div class="card-header" style="margin-bottom:8px;">
+        <div>
+          <span class="badge badge-accent">🎁 當地伴手禮推薦 · 離線可查</span>
+          <h3 class="card-title" style="margin-top:6px;">${esc(reg.name)}</h3>
+          <p class="card-subtitle">${esc(reg.vibe || '')}</p>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" id="closeModalBtn">關閉</button>
+      </div>
+      <div style="margin-top:8px;">
+        ${(reg.items || []).map((item) => renderSouvenirCardHtml(item)).join('')}
+      </div>
+      <div class="booked-menu-footer-cta">
+        <button type="button" class="btn btn-primary btn-sm" id="jumpAllSouvenirsBtn">
+          🎁 查看全南島伴手禮＆超市掃貨清單 →
+        </button>
+      </div>
+    `);
+
+    const card = document.getElementById('modalCard');
+    document.getElementById('closeModalBtn')?.addEventListener('click', closeModal);
+    card?.querySelectorAll('[data-souv-check]').forEach((cb) => {
+      cb.addEventListener('change', () => {
+        state.checks[cb.dataset.souvCheck] = cb.checked;
+        saveJSON(STORAGE_KEYS.checks, state.checks);
+        openSouvenirRegionModal(regionId);
+      });
+    });
+    document.getElementById('jumpAllSouvenirsBtn')?.addEventListener('click', () => {
+      closeModal();
+      state.activeTab = 'checklist';
+      state.checklistSubtab = 'souvenirs';
+      state.souvenirFilter = 'all';
+      document.querySelectorAll('.nav-item').forEach((b) => b.classList.toggle('active', b.dataset.tab === 'checklist'));
+      renderMain();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
   function renderChecklist(root) {
     const trip = state.trip;
+    const isSouvenirsTab = state.checklistSubtab === 'souvenirs';
+
+    const subtabBarHtml = `
+      <div class="seg-scroll">
+        ${trip.checklists.map((c) => `
+          <button type="button" class="seg-btn ${!isSouvenirsTab && state.checklistSubtab === c.id ? 'active' : ''}" data-cl-id="${esc(c.id)}">
+            ${esc(c.title.split('（')[0].replace('行前證件、檢疫與裝備清單', '行前＆檢疫').replace('12/24 Frankton 聖誕超市大採買', '12/24 聖誕採買').replace('01/02 基督城還車檢查表', '01/02 還車檢查'))}
+          </button>
+        `).join('')}
+        <button type="button" class="seg-btn ${isSouvenirsTab ? 'active' : ''}" data-cl-id="souvenirs">
+          🎁 景點伴手禮
+        </button>
+      </div>
+    `;
+
+    if (isSouvenirsTab) {
+      const data = state.souvenirs;
+      if (!data || !Array.isArray(data.regions)) {
+        root.innerHTML = `${subtabBarHtml}<article class="card"><p class="card-subtitle">伴手禮清單載入中…</p></article>`;
+        loadSouvenirs();
+        root.querySelectorAll('[data-cl-id]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.checklistSubtab = btn.dataset.clId;
+            renderChecklist(root);
+          });
+        });
+        return;
+      }
+
+      const allItems = data.regions.flatMap((r) => r.items || []);
+      const boughtCount = allItems.filter((i) => state.checks[i.id]).length;
+      const shownRegions = state.souvenirFilter === 'all'
+        ? data.regions
+        : data.regions.filter((r) => r.id === state.souvenirFilter);
+
+      root.innerHTML = `
+        ${subtabBarHtml}
+
+        <details class="card" style="cursor:pointer;">
+          <summary style="font-weight:700; font-size:14.5px; list-style:none; display:flex; justify-content:space-between; align-items:center;">
+            <span>🛂 返台海關＆伴手禮打包避雷提醒</span>
+            <span style="font-size:12px; color:var(--accent);">展開 ▾</span>
+          </summary>
+          <div style="margin-top:10px; display:flex; flex-direction:column; gap:8px;">
+            ${(data.customsTips || []).map((t) => `
+              <div style="padding:9px 11px; border-radius:11px; background:var(--surface-subtle); font-size:13px; line-height:1.5;">
+                <strong style="color:var(--accent);">${esc(t.tag)}：</strong>${esc(t.text)}
+              </div>
+            `).join('')}
+          </div>
+        </details>
+
+        <div class="seg-scroll" id="souvRegionTabs">
+          <button type="button" class="seg-btn ${state.souvenirFilter === 'all' ? 'active' : ''}" data-souv-filter="all">
+            全部 (${allItems.length})
+          </button>
+          ${data.regions.map((r) => `
+            <button type="button" class="seg-btn ${state.souvenirFilter === r.id ? 'active' : ''}" data-souv-filter="${esc(r.id)}">
+              ${esc(r.name)}
+            </button>
+          `).join('')}
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; margin:0 2px 10px; font-size:12.5px; color:var(--text-muted);">
+          <span>勾選即可記錄「已買」，匯率 1 NZD ≈ NT$${esc(state.fx.rate)}</span>
+          <span class="badge badge-ok">已買 ${boughtCount} / ${allItems.length}</span>
+        </div>
+
+        ${shownRegions.map((reg) => `
+          <div class="menu-section-head" style="margin-top:10px;">
+            <span>📍 ${esc(reg.name)}</span>
+            <span style="font-size:11.5px; opacity:0.75;">${(reg.items || []).length} 項</span>
+          </div>
+          <p style="margin:0 2px 9px; font-size:12.5px; color:var(--text-secondary);">${esc(reg.vibe || '')}</p>
+          ${(reg.items || []).map((item) => renderSouvenirCardHtml(item)).join('')}
+        `).join('')}
+      `;
+
+      root.querySelectorAll('.seg-scroll').forEach((el) => enableHorizontalDragAndWheel(el));
+
+      root.querySelectorAll('[data-cl-id]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.checklistSubtab = btn.dataset.clId;
+          renderChecklist(root);
+        });
+      });
+
+      root.querySelectorAll('[data-souv-filter]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const scroller = btn.closest('.seg-scroll');
+          if (scroller && scroller.dataset.wasDragged === '1') return;
+          state.souvenirFilter = btn.dataset.souvFilter;
+          renderChecklist(root);
+        });
+      });
+
+      root.querySelectorAll('[data-souv-check]').forEach((cb) => {
+        cb.addEventListener('change', () => {
+          state.checks[cb.dataset.souvCheck] = cb.checked;
+          saveJSON(STORAGE_KEYS.checks, state.checks);
+          renderChecklist(root);
+        });
+      });
+      return;
+    }
+
     const list = trip.checklists.find((c) => c.id === state.checklistSubtab) || trip.checklists[0];
     const customs = state.customItems[list.id] || [];
     const allBuiltIn = list.groups.flatMap((g) => g.items);
@@ -1372,13 +1649,7 @@
     const pct = totalCount ? Math.round((doneCount / totalCount) * 100) : 0;
 
     root.innerHTML = `
-      <div class="seg-scroll">
-        ${trip.checklists.map((c) => `
-          <button type="button" class="seg-btn ${list.id === c.id ? 'active' : ''}" data-cl-id="${esc(c.id)}">
-            ${esc(c.title.split('（')[0].replace('行前證件、檢疫與裝備清單', '行前＆檢疫').replace('12/24 Frankton 聖誕超市大採買', '12/24 聖誕採買').replace('01/02 基督城還車檢查表', '01/02 還車檢查'))}
-          </button>
-        `).join('')}
-      </div>
+      ${subtabBarHtml}
 
       <article class="card">
         <div class="card-header">
@@ -1429,6 +1700,8 @@
         </form>
       </article>
     `;
+
+    root.querySelectorAll('.seg-scroll').forEach((el) => enableHorizontalDragAndWheel(el));
 
     root.querySelectorAll('[data-cl-id]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1800,14 +2073,17 @@
         </div>
       </article>
 
-      <!-- Gemini Menu Translator Settings -->
+      <!-- Gemini AI Settings (Menu Translator & Architecture/City History Guide) -->
       <article class="card">
         <div class="card-header">
           <div>
-            <h3 class="card-title">📸 AI 拍菜單翻譯設定（Gemini）</h3>
-            <p class="card-subtitle">API Key 只存在這支手機本機，絕不會上傳到 GitHub</p>
+            <h3 class="card-title">✨ AI 拍照助手設定（Gemini）</h3>
+            <p class="card-subtitle">支援「拍菜單翻譯」與「拍建築／城市聽歷史」，Key 只存本機</p>
           </div>
-          <button type="button" class="btn btn-primary btn-sm" id="openMenuTransToolsBtn">拍菜單</button>
+          <div style="display:flex; gap:6px; flex-shrink:0;">
+            <button type="button" class="btn btn-primary btn-sm" id="openMenuTransToolsBtn">📸 菜單</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="openHistoryToolsBtn">🏛️ 歷史</button>
+          </div>
         </div>
         <div class="alert-box alert-info" style="margin-bottom:10px; font-size:12.5px;">
           💡 請到 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="font-weight:700; text-decoration:underline;">Google AI Studio</a> 選<strong>「未綁定計費（Free tier）」的免費專案</strong>建立 Key，即可 0 元使用 <code>gemini-4-hydrogen</code>（若不填 Key 也能使用免 Key 模式跳轉 Gemini App）。
@@ -1997,6 +2273,11 @@
     });
 
     document.getElementById('openMenuTransToolsBtn')?.addEventListener('click', openMenuTranslatorModal);
+    document.getElementById('openHistoryToolsBtn')?.addEventListener('click', () => {
+      const curDay = state.trip?.days?.[state.activeDayIndex];
+      const cleanCity = curDay ? String(curDay.city || '').replace(/（.*?）/g, '').trim() : '';
+      openHistoryGuideModal(cleanCity);
+    });
     document.getElementById('saveGeminiKeyBtn')?.addEventListener('click', () => {
       const key = (document.getElementById('geminiKeyInput')?.value || '').trim();
       const model = document.getElementById('geminiModelSelect')?.value || 'gemini-4-hydrogen';
@@ -2224,7 +2505,7 @@ ${modeInstruction}${noteLine}
 請嚴格依照指定的 JSON Schema 輸出繁體中文結果。`;
   }
 
-  async function callGeminiMenuApi(apiKey, model, promptText, photos, expectJson = false) {
+  async function callGeminiMenuApi(apiKey, model, promptText, photos, expectJson = false, customSchema = null) {
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
     const parts = [{ text: promptText }];
     (photos || []).forEach((p) => {
@@ -2236,13 +2517,13 @@ ${modeInstruction}${noteLine}
     };
 
     const genCfg = {};
-    // Gemini 4 models (e.g. gemini-4-hydrogen) default to HIGH thinking; use LOW for fast menu replies
+    // Gemini 4 models (e.g. gemini-4-hydrogen) default to HIGH thinking; use LOW for fast replies
     if (model.startsWith('gemini-4')) {
       genCfg.thinkingConfig = { thinkingLevel: 'LOW' };
     }
     if (expectJson) {
       genCfg.responseMimeType = 'application/json';
-      genCfg.responseSchema = MENU_RESPONSE_SCHEMA;
+      genCfg.responseSchema = customSchema || MENU_RESPONSE_SCHEMA;
     }
     if (Object.keys(genCfg).length) {
       body.generationConfig = genCfg;
@@ -2873,6 +3154,490 @@ ${modeInstruction}${noteLine}
         m.history.splice(Number(btn.dataset.delHist), 1);
         saveJSON(STORAGE_KEYS.menuHistory, m.history);
         openMenuTranslatorModal();
+      });
+    });
+  }
+
+  /* ---------- AI Architecture & City History Guide (Gemini Vision + Voice) ---------- */
+  const HISTORY_RESPONSE_SCHEMA = {
+    type: 'OBJECT',
+    properties: {
+      title: { type: 'STRING' },
+      enTitle: { type: 'STRING' },
+      location: { type: 'STRING' },
+      era: { type: 'STRING' },
+      style: { type: 'STRING' },
+      hook: { type: 'STRING' },
+      historyStory: { type: 'STRING' },
+      watchPoints: {
+        type: 'ARRAY',
+        items: {
+          type: 'OBJECT',
+          properties: {
+            title: { type: 'STRING' },
+            detail: { type: 'STRING' }
+          },
+          required: ['title', 'detail']
+        }
+      },
+      funFacts: { type: 'ARRAY', items: { type: 'STRING' } },
+      photoTip: { type: 'STRING' }
+    },
+    required: ['title', 'hook', 'historyStory']
+  };
+
+  function buildHistoryPrompt(mode, locationHint, extraNote) {
+    const locLine = locationHint && locationHint.trim()
+      ? `拍攝地點提示：紐西蘭南島「${locationHint.trim()}」。`
+      : '拍攝地點提示：紐西蘭南島。';
+    const noteLine = extraNote && extraNote.trim()
+      ? `\n旅客特別想問：${extraNote.trim()}`
+      : '';
+
+    let task = '';
+    if (mode === 'city') {
+      task =
+        '請擔任專業的紐西蘭歷史與城市文化導覽員，根據照片中的街景、港口、老街或城鎮風貌，用生動有趣的台灣繁體中文介紹：\n' +
+        '1. 這座城市／街區的歷史由來（涵蓋毛利起源、歐洲拓荒、淘金熱、畜牧業或地震重建等關鍵轉折）。\n' +
+        '2. 照片裡藏著哪些值得現場細看的城市細節（招牌、石材、街道格局、自然地景）。\n' +
+        '3. 1～2 個讓人印象深刻的在地冷知識或順遊建議。';
+    } else if (mode === 'plaque') {
+      task =
+        '請擔任專業博物館導覽員，讀懂照片中的英文解說牌、歷史碑文、紀念雕像或毛利圖騰：\n' +
+        '1. 用自然好懂的台灣繁體中文整理碑文核心內容（不要生硬機翻）。\n' +
+        '2. 補充這段事件或人物在紐西蘭南島歷史中的意義與背景故事。\n' +
+        '3. 點出 1～2 個延伸冷知識或現場觀察重點。';
+    } else {
+      task =
+        '請擔任專業建築史學家與紐西蘭文化導覽員，根據照片中的建築物或地標，用生動好讀的台灣繁體中文導覽：\n' +
+        '1. 辨識建築名稱（含英文或毛利語名）、建造年代與建築風格（例如哥德復興式、奧馬魯維多利亞石灰岩、淘金時期街屋、石造教堂等）。\n' +
+        '2. 用說故事的方式講解這棟建築與這座城鎮的歷史故事。\n' +
+        '3. 列出 2～4 個旅人「現場抬頭必看」的建築細節（拱門、石材、屋頂、彩繪玻璃或周圍景觀）。\n' +
+        '4. 分享 1～2 則有趣的冷知識與拍照／參觀小建議。';
+    }
+
+    return `${locLine}\n若無法百分百確認單一建築的精確名稱，請誠實說明，並就照片可見的建築風格、石材特徵與當地歷史進行有深度的導覽，切勿編造不存在的年份。\n\n${task}${noteLine}`;
+  }
+
+  function buildHistoryJsonPrompt(mode, locationHint, extraNote) {
+    const base = buildHistoryPrompt(mode, locationHint, extraNote);
+    return `${base}
+
+請嚴格依照指定的 JSON Schema 輸出繁體中文結果：
+- title：吸睛的中文地標／主題名稱
+- enTitle：英文原名或毛利語名（若無可留空）
+- location：城鎮與區域
+- era：所屬年代或歷史時期（例：1880s 維多利亞時期）
+- style：建築風格或景觀類型
+- hook：1～2 句像博物館語音導覽開場白的精華亮點
+- historyStory：2～3 段流暢有故事感的歷史解說（段落間以換行分隔）
+- watchPoints：2～4 個現場必看細節（title 簡短標題 + detail 觀察重點）
+- funFacts：1～3 則在地冷知識或趣聞
+- photoTip：1 句拍照取景或順遊建議`;
+  }
+
+  function parseHistoryJson(rawText) {
+    if (!rawText || typeof rawText !== 'string') return null;
+    const cleaned = rawText
+      .trim()
+      .replace(/^```json\s*/i, '')
+      .replace(/^```\s*/i, '')
+      .replace(/```$/i, '')
+      .trim();
+    const startIdx = cleaned.indexOf('{');
+    const endIdx = cleaned.lastIndexOf('}');
+    if (startIdx < 0 || endIdx <= startIdx) return null;
+    try {
+      const parsed = JSON.parse(cleaned.slice(startIdx, endIdx + 1));
+      if (parsed && (parsed.title || parsed.historyStory)) return parsed;
+    } catch {
+      return null;
+    }
+    return null;
+  }
+
+  function renderHistoryOutput(rawText) {
+    const data = parseHistoryJson(rawText);
+    if (!data) {
+      return renderSimpleMarkdown(rawText);
+    }
+
+    const storyParas = String(data.historyStory || '')
+      .split(/\n+/)
+      .map((p) => p.trim())
+      .filter(Boolean);
+
+    return `
+      <div class="hist-hero-box">
+        <h3 class="hist-title">${esc(data.title || '歷史導覽')}</h3>
+        ${data.enTitle ? `<p class="hist-en-title">${esc(data.enTitle)}</p>` : ''}
+        <div class="hist-meta-row">
+          ${data.location ? `<span class="hist-meta-pill">📍 ${esc(data.location)}</span>` : ''}
+          ${data.era ? `<span class="hist-meta-pill">⏳ ${esc(data.era)}</span>` : ''}
+          ${data.style ? `<span class="hist-meta-pill">🏛️ ${esc(data.style)}</span>` : ''}
+        </div>
+      </div>
+
+      ${data.hook ? `<div class="hist-hook">✨ ${esc(data.hook)}</div>` : ''}
+
+      ${storyParas.length ? `
+        <div class="menu-section-head"><span>📜 歷史故事</span></div>
+        <div class="hist-story-box">
+          ${storyParas.map((p) => `<p>${esc(p)}</p>`).join('')}
+        </div>
+      ` : ''}
+
+      ${Array.isArray(data.watchPoints) && data.watchPoints.length ? `
+        <div class="menu-section-head">
+          <span>👀 現場必看細節</span>
+          <span style="font-size:11.5px; opacity:0.75;">${data.watchPoints.length} 項</span>
+        </div>
+        <div>
+          ${data.watchPoints.map((w) => `
+            <div class="hist-watch-card">
+              <div class="hist-watch-title">${esc(w.title || '細節')}</div>
+              <div class="hist-watch-detail">${esc(w.detail || '')}</div>
+            </div>
+          `).join('')}
+        </div>
+      ` : ''}
+
+      ${Array.isArray(data.funFacts) && data.funFacts.length ? `
+        <div class="menu-section-head"><span>💡 冷知識與私房趣聞</span></div>
+        <div>
+          ${data.funFacts.map((f) => `<div class="hist-fact-box">• ${esc(f)}</div>`).join('')}
+        </div>
+      ` : ''}
+
+      ${data.photoTip ? `
+        <div class="alert-box alert-info" style="margin:8px 0 0; font-size:13px;">
+          📷 <strong>取景／順遊建議：</strong>${esc(data.photoTip)}
+        </div>
+      ` : ''}
+    `;
+  }
+
+  function formatHistoryPlainText(rawText) {
+    const data = parseHistoryJson(rawText);
+    if (!data) return rawText;
+    const lines = [];
+    if (data.title) lines.push(`${data.title}${data.enTitle ? ` (${data.enTitle})` : ''}`);
+    const meta = [data.location, data.era, data.style].filter(Boolean).join(' · ');
+    if (meta) lines.push(meta);
+    lines.push('');
+    if (data.hook) {
+      lines.push(data.hook);
+      lines.push('');
+    }
+    if (data.historyStory) {
+      lines.push('【歷史故事】');
+      lines.push(data.historyStory);
+      lines.push('');
+    }
+    if (Array.isArray(data.watchPoints) && data.watchPoints.length) {
+      lines.push('【現場必看細節】');
+      data.watchPoints.forEach((w) => lines.push(`• ${w.title}：${w.detail}`));
+      lines.push('');
+    }
+    if (Array.isArray(data.funFacts) && data.funFacts.length) {
+      lines.push('【冷知識】');
+      data.funFacts.forEach((f) => lines.push(`• ${f}`));
+      lines.push('');
+    }
+    if (data.photoTip) lines.push(`【建議】${data.photoTip}`);
+    return lines.join('\n').trim();
+  }
+
+  function toggleHistorySpeech(rawText) {
+    const hg = state.historyGuide;
+    if (!('speechSynthesis' in window)) {
+      showToast('此瀏覽器不支援語音朗讀');
+      return;
+    }
+    if (hg.speaking) {
+      stopHistorySpeech();
+      const btn = document.getElementById('speakHistoryBtn');
+      if (btn) btn.textContent = '🔊 朗讀導覽';
+      return;
+    }
+    const text = formatHistoryPlainText(rawText).replace(/[•【】]/g, ' ');
+    if (!text) return;
+    stopHistorySpeech();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = 'zh-TW';
+    utter.rate = 1.02;
+    const voices = window.speechSynthesis.getVoices?.() || [];
+    const twVoice = voices.find((v) => /zh[-_]?TW/i.test(v.lang)) || voices.find((v) => /zh/i.test(v.lang));
+    if (twVoice) utter.voice = twVoice;
+
+    hg.speaking = true;
+    const btn = document.getElementById('speakHistoryBtn');
+    if (btn) btn.textContent = '⏹️ 停止朗讀';
+    utter.onend = () => {
+      hg.speaking = false;
+      const b = document.getElementById('speakHistoryBtn');
+      if (b) b.textContent = '🔊 朗讀導覽';
+    };
+    utter.onerror = () => {
+      hg.speaking = false;
+      const b = document.getElementById('speakHistoryBtn');
+      if (b) b.textContent = '🔊 朗讀導覽';
+    };
+    window.speechSynthesis.speak(utter);
+  }
+
+  function openHistoryGuideModal(presetLocation = null) {
+    const hg = state.historyGuide;
+    if (typeof presetLocation === 'string' && presetLocation.trim()) {
+      hg.locationHint = presetLocation.trim();
+    } else if (!hg.locationHint && state.trip?.days?.[state.activeDayIndex]) {
+      hg.locationHint = String(state.trip.days[state.activeDayIndex].city || '').replace(/（.*?）/g, '').trim();
+    }
+
+    const modes = [
+      { id: 'architecture', label: '🏛️ 建築與歷史' },
+      { id: 'city', label: '🚶 城市街景故事' },
+      { id: 'plaque', label: '🗿 碑文／展牌解讀' }
+    ];
+    const hasKey = !!state.geminiKey;
+
+    openModal(`
+      <div class="card-header">
+        <div>
+          <h3 class="card-title">🏛️ AI 拍建築／城市聽歷史</h3>
+          <p class="card-subtitle">${hasKey ? `模型 ${esc(state.geminiModel)} · 拍張照就能聽在地歷史導覽` : '未填 API Key（可使用免 Key 模式跳轉 Gemini App）'}</p>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" id="closeModalBtn">關閉</button>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        <div class="seg-scroll" id="histModeTabs" style="margin-bottom:0; padding-bottom:4px;">
+          ${modes.map((item) => `
+            <button type="button" class="seg-btn ${hg.mode === item.id ? 'active' : ''}" data-hist-mode="${item.id}">
+              ${esc(item.label)}
+            </button>
+          `).join('')}
+        </div>
+
+        <input
+          type="text"
+          id="histLocInput"
+          class="input-field"
+          style="min-height:40px; font-size:14px;"
+          value="${esc(hg.locationHint)}"
+          placeholder="目前城鎮／景點提示（例如：奧馬魯、箭鎮、基督城… 辨識更準）"
+        />
+
+        <input
+          type="text"
+          id="histExtraInput"
+          class="input-field"
+          style="min-height:40px; font-size:14px;"
+          value="${esc(hg.extraNote)}"
+          placeholder="選填提問（例如：這棟是什麼石材？跟地震或淘金有關嗎？）"
+        />
+
+        <div class="menu-upload-row">
+          <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+            📷 拍建築／街景
+            <input type="file" id="histCamInput" accept="image/*" capture="environment" class="hidden" />
+          </label>
+          <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+            🖼️ 相簿選圖（最多3張）
+            <input type="file" id="histAlbumInput" accept="image/*" multiple class="hidden" />
+          </label>
+        </div>
+
+        ${hg.photos.length ? `
+          <div class="menu-thumb-grid">
+            ${hg.photos.map((p, idx) => `
+              <div class="menu-thumb">
+                <img src="${p.dataUrl}" alt="景點照片 ${idx + 1}" />
+                <button type="button" class="menu-thumb-del" data-del-hphoto="${idx}" aria-label="移除照片">✕</button>
+              </div>
+            `).join('')}
+          </div>
+        ` : ''}
+
+        ${hasKey ? `
+          <button type="button" class="btn btn-primary" id="runHistoryGuideBtn" ${hg.loading ? 'disabled' : ''}>
+            ${hg.loading ? '✨ Gemini 正在翻閱紐西蘭史料（約 3–6 秒）…' : `✨ 開始歷史導覽（${hg.photos.length} 張照片）`}
+          </button>
+        ` : `
+          <div class="alert-box alert-info" style="margin:0; font-size:12.5px;">
+            💡 若已在「工具」填好免費 AI Studio API Key，這裡可直接原地辨識；沒填 Key 也能點下方按鈕用自己的 Gemini App。
+          </div>
+        `}
+
+        <div class="menu-divider">或免 API Key 直接用自己的 Gemini App</div>
+
+        <button type="button" class="btn btn-secondary btn-sm" id="copyHistPromptOpenGeminiBtn">
+          📋 複製歷史導覽指令並開啟 Gemini App ↗
+        </button>
+
+        ${hg.errorText ? `<div class="lock-error">${esc(hg.errorText)}</div>` : ''}
+
+        ${hg.resultText ? `
+          <div class="menu-result-box">
+            <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid var(--border);">
+              <strong style="color:var(--accent); font-size:13.5px;">🏛️ 歷史導覽解說</strong>
+              <div style="display:flex; gap:6px;">
+                <button type="button" class="chip-btn menu-chip" id="speakHistoryBtn">${hg.speaking ? '⏹️ 停止朗讀' : '🔊 朗讀導覽'}</button>
+                <button type="button" class="chip-btn" id="copyHistoryResultBtn">📋 複製</button>
+              </div>
+            </div>
+            ${renderHistoryOutput(hg.resultText)}
+          </div>
+        ` : ''}
+
+        ${hg.history.length ? `
+          <details style="margin-top:4px;">
+            <summary style="cursor:pointer; font-size:13px; font-weight:700; color:var(--text-muted);">
+              🕘 最近導覽紀錄（${hg.history.length} 筆 · 離線可重看）
+            </summary>
+            <div style="margin-top:8px; display:flex; flex-direction:column; gap:8px;">
+              ${hg.history.map((h, i) => `
+                <div style="padding:10px 12px; border-radius:12px; background:var(--surface-subtle); font-size:13px;">
+                  <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                    <strong>${esc(h.title)}</strong>
+                    <div style="display:flex; gap:6px;">
+                      <button type="button" class="chip-btn" data-load-hlog="${i}">查看</button>
+                      <button type="button" class="chip-btn" data-del-hlog="${i}">✕</button>
+                    </div>
+                  </div>
+                  <div style="font-size:11.5px; color:var(--text-muted); margin-top:2px;">${esc(h.time)} · ${esc(h.location || h.model)}</div>
+                </div>
+              `).join('')}
+            </div>
+          </details>
+        ` : ''}
+      </div>
+    `);
+
+    const card = document.getElementById('modalCard');
+    document.getElementById('closeModalBtn')?.addEventListener('click', closeModal);
+
+    const histModeTabs = document.getElementById('histModeTabs');
+    if (histModeTabs) enableHorizontalDragAndWheel(histModeTabs);
+
+    card?.querySelectorAll('[data-hist-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        hg.mode = btn.dataset.histMode;
+        openHistoryGuideModal();
+      });
+    });
+
+    document.getElementById('histLocInput')?.addEventListener('input', (e) => {
+      hg.locationHint = e.target.value;
+    });
+
+    document.getElementById('histExtraInput')?.addEventListener('input', (e) => {
+      hg.extraNote = e.target.value;
+    });
+
+    const handleHistFiles = async (fileList) => {
+      const files = Array.from(fileList || []);
+      if (!files.length) return;
+      const remaining = Math.max(0, 3 - hg.photos.length);
+      if (remaining === 0) {
+        showToast('最多同時選取 3 張照片，請先刪除舊圖');
+        return;
+      }
+      hg.errorText = '';
+      showToast('正在壓縮最佳化照片…');
+      for (const f of files.slice(0, remaining)) {
+        try {
+          const compressed = await compressImageToJpeg(f);
+          hg.photos.push(compressed);
+        } catch (err) {
+          hg.errorText = err.message || '照片處理失敗';
+        }
+      }
+      openHistoryGuideModal();
+    };
+
+    document.getElementById('histCamInput')?.addEventListener('change', (e) => handleHistFiles(e.target.files));
+    document.getElementById('histAlbumInput')?.addEventListener('change', (e) => handleHistFiles(e.target.files));
+
+    card?.querySelectorAll('[data-del-hphoto]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        hg.photos.splice(Number(btn.dataset.delHphoto), 1);
+        openHistoryGuideModal();
+      });
+    });
+
+    document.getElementById('runHistoryGuideBtn')?.addEventListener('click', async () => {
+      if (!hg.photos.length) {
+        hg.errorText = '請先拍攝或選擇至少 1 張建築、街景或碑文照片！';
+        openHistoryGuideModal();
+        return;
+      }
+      if (!navigator.onLine) {
+        hg.errorText = '目前處於離線狀態，無法呼叫 Gemini API（請待有訊號後再試，下方可離線重看過去導覽紀錄）。';
+        openHistoryGuideModal();
+        return;
+      }
+      stopHistorySpeech();
+      hg.loading = true;
+      hg.errorText = '';
+      openHistoryGuideModal();
+
+      try {
+        const prompt = buildHistoryJsonPrompt(hg.mode, hg.locationHint, hg.extraNote);
+        const text = await callGeminiMenuApi(state.geminiKey, state.geminiModel, prompt, hg.photos, true, HISTORY_RESPONSE_SCHEMA);
+        hg.resultText = text;
+        const parsed = parseHistoryJson(text);
+        const title = parsed?.title || (hg.locationHint ? `${hg.locationHint} 歷史導覽` : '南島歷史導覽');
+        hg.history.unshift({
+          title,
+          location: parsed?.location || hg.locationHint || '',
+          time: new Date().toLocaleString('zh-TW', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }),
+          model: state.geminiModel,
+          text
+        });
+        hg.history = hg.history.slice(0, 10);
+        saveJSON(STORAGE_KEYS.historyLog, hg.history);
+      } catch (err) {
+        hg.errorText = err.message || '辨識失敗，請稍後再試。';
+      } finally {
+        hg.loading = false;
+        openHistoryGuideModal();
+      }
+    });
+
+    document.getElementById('copyHistPromptOpenGeminiBtn')?.addEventListener('click', async () => {
+      const prompt = buildHistoryPrompt(hg.mode, hg.locationHint, hg.extraNote);
+      await copyText(prompt, '建築歷史導覽指令（請到 Gemini App 拍照＋貼上）');
+      setTimeout(() => {
+        window.open('https://gemini.google.com/app', '_blank', 'noopener');
+      }, 350);
+    });
+
+    document.getElementById('speakHistoryBtn')?.addEventListener('click', () => {
+      toggleHistorySpeech(hg.resultText);
+    });
+
+    document.getElementById('copyHistoryResultBtn')?.addEventListener('click', () => {
+      copyText(formatHistoryPlainText(hg.resultText), '建築歷史導覽內容');
+    });
+
+    card?.querySelectorAll('[data-load-hlog]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        stopHistorySpeech();
+        const item = hg.history[Number(btn.dataset.loadHlog)];
+        if (item) {
+          hg.resultText = item.text;
+          hg.errorText = '';
+          openHistoryGuideModal();
+        }
+      });
+    });
+
+    card?.querySelectorAll('[data-del-hlog]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        hg.history.splice(Number(btn.dataset.delHlog), 1);
+        saveJSON(STORAGE_KEYS.historyLog, hg.history);
+        openHistoryGuideModal();
       });
     });
   }

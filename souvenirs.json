@@ -1,0 +1,385 @@
+{
+  "version": 1,
+  "updatedNote": "南島各站精選伴手禮與超市藥妝採買參考（離線可查，價位依門市與促銷微調）",
+  "customsTips": [
+    {
+      "tag": "🍯 液體與膏狀必託運",
+      "text": "麥盧卡蜂蜜、花生醬、焦糖牛奶醬、果醬、護手霜與綿羊油（單瓶超過 100ml）務必放託運行李，切勿手提過安檢。"
+    },
+    {
+      "tag": "🍷 酒類免稅額度",
+      "text": "返台每位年滿 18 歲旅客免稅酒類總量為 1.5 公升（約 2 瓶 750ml 紅酒或威士忌），建議用衣物或防撞酒袋包妥託運。"
+    },
+    {
+      "tag": "🚫 不可帶回台灣",
+      "text": "所有肉製品（鹿肉乾、羊肉乾、肉派）、生鮮鮭魚、新鮮水果（櫻桃、奇異果）皆禁止攜帶入境台灣，請在紐西蘭當地盡情吃光！"
+    },
+    {
+      "tag": "💡 省錢採買心法",
+      "text": "巧克力、牙膏、果茶、保養品與蜂蜜留到最後一天在基督城超市（Pak'nSave / Woolworths）與 Chemist Warehouse 買最便宜，景區專攻限定文創與酒莊！"
+    }
+  ],
+  "regions": [
+    {
+      "id": "christchurch",
+      "name": "基督城",
+      "matchCities": ["基督城"],
+      "vibe": "最後一站大採買主戰場：藥妝、羊毛精品、毛利玉與文創市集一次收齊",
+      "items": [
+        {
+          "id": "souv_chc_manuka",
+          "name": "麥盧卡蜂蜜（UMF 10+ / 15+）",
+          "enName": "Mānuka Honey (Comvita / Egmont / Airborne)",
+          "priceNzd": "NZ$35–85",
+          "nzdRange": [35, 85],
+          "tags": ["必買", "送長輩", "需託運"],
+          "where": "Chemist Warehouse / Pak'nSave / Woolworths",
+          "mapQuery": "Chemist Warehouse Christchurch",
+          "desc": "紐西蘭最具代表性國寶！日常保養選 UMF 5+～10+，送長輩或喉嚨保健選 UMF 15+；藥妝店與大超市買通常比機場或紀念品店便宜 2～3 成。"
+        },
+        {
+          "id": "souv_chc_skincare",
+          "name": "紐西蘭有機保養品（Trilogy 玫瑰果油 / Antipodes）",
+          "enName": "Trilogy Rosehip Oil / Antipodes Skincare",
+          "priceNzd": "NZ$25–55",
+          "nzdRange": [25, 55],
+          "tags": ["送女生", "高CP值", "需託運"],
+          "where": "Chemist Warehouse（常有 6–7 折特價）",
+          "mapQuery": "Chemist Warehouse Riccarton Christchurch",
+          "desc": "紐西蘭本土紅到全球的有機保養品牌，Trilogy 有機玫瑰果油、Antipodes 奇異果眼霜與保濕精華在當地藥妝幾乎是台灣專櫃半價。"
+        },
+        {
+          "id": "souv_chc_merino",
+          "name": "Icebreaker / Untouched World 美麗諾羊毛衣＆圍巾",
+          "enName": "Merino Wool Apparel (Icebreaker / Untouched World)",
+          "priceNzd": "NZ$80–260",
+          "nzdRange": [80, 260],
+          "tags": ["自用神物", "送長輩"],
+          "where": "基督城市區 Cashel St 或機場旁 Spitfire Square",
+          "mapQuery": "Icebreaker Christchurch",
+          "desc": "紐西蘭頂級美麗諾羊毛透氣、不刺癢又抗異味，發熱衣、登山襪與圍巾質感無敵，回台灣冬天穿超級實用。"
+        },
+        {
+          "id": "souv_chc_pounamu",
+          "name": "南島正統毛利綠玉（Pounamu 玉墜）",
+          "enName": "Authentic NZ Greenstone (Pounamu)",
+          "priceNzd": "NZ$65–220",
+          "nzdRange": [65, 220],
+          "tags": ["特色收藏", "祝福寓意"],
+          "where": "The Arts Centre / 基督城在地工藝店",
+          "mapQuery": "The Arts Centre Te Matatiki Toi Ora Christchurch",
+          "desc": "毛利文化中象徵平安與旅途順利的聖石（如 Koru 銀蕨捲芽代表新生、魚鉤 Hei Matau 代表航海平安），建議在認證工藝館購買。"
+        },
+        {
+          "id": "souv_chc_riverside",
+          "name": "Riverside Market 精品咖啡豆＆文創小物",
+          "enName": "NZ Specialty Coffee Beans & Local Crafts",
+          "priceNzd": "NZ$18–32",
+          "nzdRange": [18, 32],
+          "tags": ["文青", "自用"],
+          "where": "Riverside Market / C1 Espresso",
+          "mapQuery": "Riverside Market Christchurch",
+          "desc": "紐西蘭是咖啡大國，帶一包南島烘焙的精品豆（如 Lyttelton Coffee Co.、Coffee Supreme）回台手沖，瞬間重溫南島早晨。"
+        }
+      ]
+    },
+    {
+      "id": "oamaru",
+      "name": "奧馬魯",
+      "matchCities": ["奧馬魯"],
+      "vibe": "維多利亞石灰岩復古港區、蒸氣龐克文創、藍眼企鵝與得獎手工起司",
+      "items": [
+        {
+          "id": "souv_oam_cheese",
+          "name": "Whitestone Cheese 奧馬魯手工得獎起司",
+          "enName": "Whitestone Cheese (Vintage Windsor / Brie)",
+          "priceNzd": "NZ$10–24",
+          "nzdRange": [10, 24],
+          "tags": ["當地必買", "旅途配酒"],
+          "where": "Whitestone Cheese Diner & Deli",
+          "mapQuery": "Whitestone Cheese Diner & Deli Oamaru",
+          "desc": "奧馬魯享譽國際的在地起司工廠！推薦買一兩塊放車上冰袋，晚上配中奧塔哥紅酒超享受（帶回台灣僅限完整商業真空熟成硬起司，需申報且建議旅途吃完最省心）。"
+        },
+        {
+          "id": "souv_oam_penguin",
+          "name": "藍眼企鵝保育中心限定周邊＆明信片",
+          "enName": "Oamaru Blue Penguin Colony Merch",
+          "priceNzd": "NZ$8–38",
+          "nzdRange": [8, 38],
+          "tags": ["景點限定", "可愛療癒"],
+          "where": "Oamaru Blue Penguin Colony 紀念品店",
+          "mapQuery": "Oamaru Blue Penguin Colony",
+          "desc": "全世界體型最小的小藍企鵝限定布偶、胸章、手繪帆布袋與明信片，消費收益會直接投入當地企鵝棲地保育。"
+        },
+        {
+          "id": "souv_oam_steampunk",
+          "name": "維多利亞老街 蒸氣龐克＆復古手作選物",
+          "enName": "Victorian Precinct & Steampunk Curios",
+          "priceNzd": "NZ$12–45",
+          "nzdRange": [12, 45],
+          "tags": ["景點限定", "文青"],
+          "where": "Harbour Street 歷史老街獨立小店",
+          "mapQuery": "Harbour Street Oamaru",
+          "desc": "整條 19 世紀石灰岩倉庫改建的復古街區，有活版印刷海報、黃銅齒輪造型書籤、手作陶杯與古董雜貨，別處買不到。"
+        }
+      ]
+    },
+    {
+      "id": "mtcook",
+      "name": "特威澤爾 / 庫克山",
+      "matchCities": ["特威澤爾", "庫克山"],
+      "vibe": "紐西蘭最高峰國家公園限定周邊，以及必吃的冰河融水鮭魚",
+      "items": [
+        {
+          "id": "souv_mtc_doc",
+          "name": "庫克山國家公園限定徽章、等高線海報＆琺瑯杯",
+          "enName": "Aoraki / Mt Cook DOC Visitor Centre Merch",
+          "priceNzd": "NZ$10–40",
+          "nzdRange": [10, 40],
+          "tags": ["景點限定", "戶外控必買"],
+          "where": "Aoraki / Mount Cook Visitor Centre",
+          "mapQuery": "Aoraki Mount Cook National Park Visitor Centre",
+          "desc": "國家公園遊客中心與 The Hermitage 商店獨賣的庫克山等高線地圖、高山鸚鵡 Kea 徽章、紀念帽與高質感保溫杯，登山控超愛。"
+        },
+        {
+          "id": "souv_mtc_salmon",
+          "name": "High Country Salmon 冰河帝王鮭（限當地現吃！）",
+          "enName": "Glacial King Salmon (Enjoy Locally)",
+          "priceNzd": "NZ$18–35",
+          "nzdRange": [18, 35],
+          "tags": ["當地現吃", "不可帶回台灣⚠️"],
+          "where": "High Country Salmon（特威澤爾南側 8 號公路旁）",
+          "mapQuery": "High Country Salmon Twizel",
+          "desc": "冰川雪水養殖的超肥美生魚片與煙燻鮭魚，旅途自炊必買！提醒：生鮮與煙燻魚肉無法帶回台灣，記得在當地吃過癮。"
+        }
+      ]
+    },
+    {
+      "id": "queenstown",
+      "name": "皇后鎮 / 箭鎮",
+      "matchCities": ["皇后鎮", "箭鎮"],
+      "vibe": "質感手工巧克力、淘金小鎮百年糖果店、中奧塔哥黑皮諾紅酒與負鼠羊毛圍巾",
+      "items": [
+        {
+          "id": "souv_qt_patagonia",
+          "name": "Patagonia Chocolates 手工巧克力禮盒＆焦糖牛奶醬",
+          "enName": "Patagonia Chocolates & Dulce de Leche",
+          "priceNzd": "NZ$16–48",
+          "nzdRange": [16, 48],
+          "tags": ["必買", "送禮體面"],
+          "where": "皇后鎮湖畔 Rees St / 箭鎮門市",
+          "mapQuery": "Patagonia Chocolates Queenstown",
+          "desc": "南島最紅的阿根廷裔手工巧克力名店！包裝精美有質感，焦糖海鹽巧克力、堅果片與招牌 Dulce de Leche 牛奶糖醬（膏狀需託運）超受好評。"
+        },
+        {
+          "id": "souv_qt_pinot",
+          "name": "中奧塔哥頂級黑皮諾紅酒（Pinot Noir）",
+          "enName": "Central Otago Pinot Noir (Amisfield / Peregrine / Gibbston Valley)",
+          "priceNzd": "NZ$35–75",
+          "nzdRange": [35, 75],
+          "tags": ["必買", "送長輩", "酒類限1.5L"],
+          "where": "箭鎮／皇后鎮酒莊或市區酒專賣店",
+          "mapQuery": "Gibbston Valley Winery",
+          "desc": "世界最南端葡萄酒產區之一，黑皮諾果香濃郁絲滑，在紐西蘭買只要台灣進口價一半左右！記得兩瓶 750ml 剛好用滿每人免稅額。"
+        },
+        {
+          "id": "souv_qt_fudge",
+          "name": "Remarkable Sweet Shop 手工軟糖（Fudge）",
+          "enName": "Handmade NZ Fudge (Remarkable Sweet Shop)",
+          "priceNzd": "NZ$12–28",
+          "nzdRange": [12, 28],
+          "tags": ["箭鎮特色", "送同事"],
+          "where": "箭鎮白金漢街 / 皇后鎮門市",
+          "mapQuery": "The Remarkable Sweet Shop Arrowtown",
+          "desc": "箭鎮超好逛的復古糖果老店，店內提供數十種手工 Fudge 免費試吃（推薦 Hokey Pokey、海鹽焦糖、蘭姆葡萄），買組合盒分送親友超方便。"
+        },
+        {
+          "id": "souv_qt_possum",
+          "name": "美麗諾＋負鼠毛（Merino Possum）圍巾／手套",
+          "enName": "Merino & Possum Knitwear (Scarves / Gloves)",
+          "priceNzd": "NZ$45–160",
+          "nzdRange": [45, 160],
+          "tags": ["紐西蘭獨有", "送長輩"],
+          "where": "箭鎮 Buckingham St / 皇后鎮羊毛專賣店",
+          "mapQuery": "The Wool Press Arrowtown",
+          "desc": "紐西蘭獨有環保材質（協助控制外來種負鼠），中空纖維比喀什米爾更輕更保暖且不易起毛球，買給怕冷的長輩超讚。"
+        },
+        {
+          "id": "souv_qt_cookietime",
+          "name": "Cookie Time 皇后鎮限定鐵盒餅乾",
+          "enName": "Cookie Time Queenstown Tin",
+          "priceNzd": "NZ$15–28",
+          "nzdRange": [15, 28],
+          "tags": ["人氣", "送朋友"],
+          "where": "Cookie Time Cookie Bar（Camp St）",
+          "mapQuery": "Cookie Time Cookie Bar Queenstown",
+          "desc": "皇后鎮打卡地標！現場買一片現烤溫熱餅乾吃，再帶幾盒限定鐵盒或大包裝回台灣分送超討喜。"
+        }
+      ]
+    },
+    {
+      "id": "fiordland",
+      "name": "蒂阿瑙 / 米佛峽灣",
+      "matchCities": ["蒂阿瑙", "米佛峽灣"],
+      "vibe": "峽灣國家公園限定文創、閃耀藍綠光的毛利黑金鮑魚殼飾品",
+      "items": [
+        {
+          "id": "souv_fio_paua",
+          "name": "黑金鮑魚殼（Pāua Shell）耳環、吊飾與開瓶器",
+          "enName": "NZ Pāua Shell Jewellery & Keepsakes",
+          "priceNzd": "NZ$15–45",
+          "nzdRange": [15, 45],
+          "tags": ["輕巧好帶", "紐西蘭特色"],
+          "where": "蒂阿瑙小鎮紀念品店 / 遊客中心",
+          "mapQuery": "Fiordland National Park Visitor Centre Te Anau",
+          "desc": "紐西蘭特有黑金鮑魚內殼呈現夢幻孔雀藍綠色光澤，做成項鍊、耳環、開瓶器或小碟子都很精緻又不佔行李空間。"
+        },
+        {
+          "id": "souv_fio_doc",
+          "name": "米佛峽灣＆峽灣國家公園紀念徽章／地圖明信片",
+          "enName": "Milford Sound & Fiordland Keepsakes",
+          "priceNzd": "NZ$6–25",
+          "nzdRange": [6, 25],
+          "tags": ["景點限定", "輕巧"],
+          "where": "Fiordland Visitor Centre / Milford Sound 碼頭",
+          "mapQuery": "Milford Sound Visitor Terminal",
+          "desc": "教冠峰（Mitre Peak）與世界最美步道米佛步道的紀念徽章、磁鐵與木質明信片，很有收藏價值。"
+        }
+      ]
+    },
+    {
+      "id": "wanaka",
+      "name": "瓦納卡",
+      "matchCities": ["瓦納卡"],
+      "vibe": "頂級高山酒廠威士忌／琴酒、天然薰衣草農場香氛與孤獨樹藝術選物",
+      "items": [
+        {
+          "id": "souv_wnk_cardrona",
+          "name": "Cardrona Distillery 卡德羅納頂級琴酒／單一麥芽威士忌",
+          "enName": "Cardrona Distillery (The Source Gin / Just Hatched Whisky)",
+          "priceNzd": "NZ$55–165",
+          "nzdRange": [55, 165],
+          "tags": ["必買", "收藏級", "酒類限1.5L"],
+          "where": "Cardrona Distillery（皇后鎮→瓦納卡 皇冠山脈公路旁）",
+          "mapQuery": "Cardrona Distillery Wanaka",
+          "desc": "屢獲世界烈酒大獎的南島傳奇高山酒廠！招牌「The Source 琴酒」帶中奧塔哥玫瑰果與高山花香，也有 200ml／350ml 精緻小瓶裝好塞免稅額。"
+        },
+        {
+          "id": "souv_wnk_lavender",
+          "name": "瓦納卡薰衣草農場 精油、護手霜＆薰衣草蜂蜜",
+          "enName": "Wānaka Lavender Farm Essential Oil & Cream",
+          "priceNzd": "NZ$15–42",
+          "nzdRange": [15, 42],
+          "tags": ["必買", "送女生", "送長輩"],
+          "where": "Wānaka Lavender Farm（距離市區 5 分鐘車程）",
+          "mapQuery": "Wanaka Lavender Farm",
+          "desc": "12 月底正好是薰衣草盛開季！農場自家提煉的純薰衣草精油、助眠枕頭噴霧、護手霜與薰衣草花茶香味自然療癒，送禮幾乎零負評。"
+        },
+        {
+          "id": "souv_wnk_tree",
+          "name": "That Wānaka Tree 孤獨樹在地藝術家版畫／選物",
+          "enName": "Local Art Prints & Wānaka Boutique Goods",
+          "priceNzd": "NZ$15–55",
+          "nzdRange": [15, 55],
+          "tags": ["景點限定", "文青"],
+          "where": "瓦納卡 Ardmore St / Helwick St 文創選物店",
+          "mapQuery": "Ardmore Street Wanaka",
+          "desc": "瓦納卡聚集很多南島藝術家，街區選物店能買到孤獨樹與南阿爾卑斯山的質感水彩明信片、木雕杯墊與香氛蠟燭。"
+        }
+      ]
+    },
+    {
+      "id": "tekapo",
+      "name": "蒂卡波湖",
+      "matchCities": ["蒂卡波"],
+      "vibe": "國際暗空保護區限定星空周邊與好牧羊人教堂紀念品",
+      "items": [
+        {
+          "id": "souv_tkp_darksky",
+          "name": "Dark Sky Project 暗空保護區星空周邊＆夜光星圖",
+          "enName": "Dark Sky Reserve Star Map & Souvenirs",
+          "priceNzd": "NZ$12–48",
+          "nzdRange": [12, 48],
+          "tags": ["景點限定", "質感文創"],
+          "where": "Dark Sky Project 基地紀念品店（蒂卡波湖畔）",
+          "mapQuery": "Dark Sky Project Lake Tekapo",
+          "desc": "南半球星空旋轉星盤、銀河攝影明信片、設計感星空馬克杯與毛帽，紀念蒂卡波獨一無二的銀河夜空。"
+        },
+        {
+          "id": "souv_tkp_church",
+          "name": "好牧羊人教堂＆魯冰花限定磁鐵／明信片",
+          "enName": "Church of the Good Shepherd & Lupin Keepsakes",
+          "priceNzd": "NZ$6–18",
+          "nzdRange": [6, 18],
+          "tags": ["輕巧", "經典"],
+          "where": "蒂卡波湖畔商店區",
+          "mapQuery": "Lake Tekapo Village Centre",
+          "desc": "搭配蒂卡波牛奶藍湖水與夏季魯冰花的精緻小磁鐵與風景明信片，輕巧好送。"
+        }
+      ]
+    },
+    {
+      "id": "supermarket",
+      "name": "超市掃貨 🛒",
+      "matchCities": ["基督城", "皇后鎮", "瓦納卡"],
+      "vibe": "Pak'nSave / Woolworths / New World 隨手買都便宜！送同事朋友最推這一區",
+      "items": [
+        {
+          "id": "souv_sup_whittakers",
+          "name": "Whittaker's 惠特克國民巧克力（必掃貨！）",
+          "enName": "Whittaker's Chocolate Blocks & Peanut Slab",
+          "priceNzd": "NZ$6–7.5 / 條",
+          "nzdRange": [6, 7.5],
+          "tags": ["必買", "送同事", "高CP值"],
+          "where": "Pak'nSave / Woolworths / New World 超市",
+          "mapQuery": "PAK'nSAVE Moorhouse Christchurch",
+          "desc": "紐西蘭公認第一名巧克力！超推 Hokey Pokey（焦糖蜂巢脆糖）、Almond Gold（杏仁）、Berry Biscuit、Coconut，還有方便分送的獨立包裝 Mini Slabs！"
+        },
+        {
+          "id": "souv_sup_redseal",
+          "name": "Red Seal 紅印蜂膠牙膏＆冷泡水果茶",
+          "enName": "Red Seal Propolis Toothpaste & Fruit Tea",
+          "priceNzd": "NZ$4–8",
+          "nzdRange": [4, 8],
+          "tags": ["必買", "高CP值", "送同事"],
+          "where": "各大超市 / Chemist Warehouse",
+          "mapQuery": "Woolworths Christchurch",
+          "desc": "台灣代購超夯但紐西蘭超市才幾塊紐幣！蜂膠牙膏、小蘇打亮白牙膏、水蜜桃鳳梨／血橙冷泡茶包（無咖啡因）輕巧又實用。"
+        },
+        {
+          "id": "souv_sup_pics",
+          "name": "Pic's 尼爾森頂級花生醬（無加糖純花生）",
+          "enName": "Pic's Really Good Peanut Butter (Crunchy)",
+          "priceNzd": "NZ$7–10",
+          "nzdRange": [7, 10],
+          "tags": ["必買", "自用神物", "需託運"],
+          "where": "各大超市抹醬區",
+          "mapQuery": "New World Christchurch",
+          "desc": "紐西蘭名產！只用澳洲高油酸花生與少量海鹽製成，香氣爆棚，有玻璃罐也有不怕破的輕巧軟管裝（Slugs），務必託運。"
+        },
+        {
+          "id": "souv_sup_griffins",
+          "name": "Griffin's 紐西蘭國民餅乾＆RJ's 巧克力甘草球",
+          "enName": "Griffin's Squiggles / Chit Chat / MallowPuffs",
+          "priceNzd": "NZ$3.5–6",
+          "nzdRange": [3.5, 6],
+          "tags": ["送同事", "平價好分"],
+          "where": "各大超市餅乾區",
+          "mapQuery": "PAK'nSAVE Christchurch",
+          "desc": "紐西蘭人從小吃到大的經典零食！Squiggles（蜂巢焦糖巧克力餅）、Chit Chat（紐西蘭版 Tim Tam）、MallowPuffs（棉花糖巧克力餅）拿去辦公室秒殺。"
+        },
+        {
+          "id": "souv_sup_lanolin",
+          "name": "Wild Ferns / Alpine Silk 綿羊油護手霜＆麥盧卡護唇膏",
+          "enName": "NZ Lanolin Hand Cream & Mānuka Lip Balm",
+          "priceNzd": "NZ$6–18",
+          "nzdRange": [6, 18],
+          "tags": ["送女生", "輕巧好送"],
+          "where": "Chemist Warehouse / 機場或市區禮品店",
+          "mapQuery": "Chemist Warehouse Christchurch",
+          "desc": "紐西蘭經典不敗伴手禮，滋潤不黏膩，買多支組合包分送同事或長輩超省荷包。"
+        }
+      ]
+    }
+  ]
+}
