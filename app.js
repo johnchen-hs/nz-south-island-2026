@@ -491,13 +491,22 @@
     showToast('已鎖定並清除本機自動登入');
   }
 
+  const APP_VERSION = 'v4';
+
   function registerServiceWorker() {
     const badgeText = document.getElementById('offlineText');
     if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+      let reloaded = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (reloaded) return;
+        reloaded = true;
+        location.reload();
+      });
       navigator.serviceWorker
-        .register('./sw.js')
-        .then(() => {
-          if (badgeText) badgeText.textContent = navigator.onLine ? '離線快取已啟用（沒訊號也能開）' : '離線模式運作中';
+        .register('./sw.js', { updateViaCache: 'none' })
+        .then((reg) => {
+          reg.update().catch(() => {});
+          if (badgeText) badgeText.textContent = navigator.onLine ? `離線快取已啟用（${APP_VERSION} · 沒訊號也能開）` : `離線模式運作中（${APP_VERSION}）`;
         })
         .catch(() => {
           if (badgeText) badgeText.textContent = '本機預覽模式';
@@ -1417,12 +1426,18 @@
 
       <!-- Security & Password Management -->
       <article class="card">
-        <h3 class="card-title">🔐 隱私安全與自訂密碼</h3>
+        <div class="card-header">
+          <div>
+            <h3 class="card-title">🔐 隱私安全與版本管理</h3>
+            <p class="card-subtitle">目前版本：${APP_VERSION} · 所有行程以 AES-256-GCM 加密</p>
+          </div>
+        </div>
         <p class="card-subtitle" style="margin-bottom:12px;">
-          所有行程資料以 AES-256-GCM 加密儲存。你可以隨時在這裡用新密碼重新加密並匯出 <code>trip-data.enc.json</code>，覆蓋 GitHub 上的同名檔案即可更換密碼。
+          你可以隨時更換解鎖密碼、或點「檢查更新」同步最新功能（不會清除手機裡的筆記、清單與 API Key）。
         </p>
         <div style="display:flex; flex-wrap:wrap; gap:8px;">
-          <button type="button" class="btn btn-primary btn-sm" id="openChangePwdBtn">🔑 更改密碼 / 匯出加密檔</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="forceUpdateAppBtn">🔄 檢查並更新 App</button>
+          <button type="button" class="btn btn-primary btn-sm" id="openChangePwdBtn">🔑 更改密碼</button>
           <button type="button" class="btn btn-danger btn-sm" id="lockNowBtn">🔒 立即上鎖</button>
         </div>
       </article>
@@ -1550,6 +1565,27 @@
       } catch (err) {
         if (msgEl) { msgEl.style.color = 'var(--danger)'; msgEl.textContent = `❌ ${err.message}`; }
       }
+    });
+
+    document.getElementById('forceUpdateAppBtn')?.addEventListener('click', async () => {
+      if (!navigator.onLine) {
+        showToast('目前離線，請連網後再檢查更新');
+        return;
+      }
+      showToast('正在檢查並下載最新版本…');
+      try {
+        if ('caches' in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map((k) => caches.delete(k)));
+        }
+        if ('serviceWorker' in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(regs.map((r) => r.unregister()));
+        }
+      } catch {
+        // Proceed to reload regardless
+      }
+      location.reload();
     });
 
     document.getElementById('openChangePwdBtn')?.addEventListener('click', openPasswordEncryptModal);
