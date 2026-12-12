@@ -24,7 +24,8 @@
     geminiModel: 'nz2026_gemini_model_v1',
     menuHistory: 'nz2026_menu_history_v1',
     historyLog: 'nz2026_history_guide_log_v1',
-    orderCarts: 'nz2026_order_carts_v1'
+    orderCarts: 'nz2026_order_carts_v1',
+    customSouvenirs: 'nz2026_custom_souvenirs_v1'
   };
 
   const state = {
@@ -106,6 +107,7 @@
     },
     souvenirs: null,
     souvenirFilter: 'all',
+    customSouvenirs: loadJSON(STORAGE_KEYS.customSouvenirs, []),
     storagePersisted: null
   };
 
@@ -718,7 +720,7 @@
     showToast('已鎖定並清除本機自動登入');
   }
 
-  const APP_VERSION = 'v13';
+  const APP_VERSION = 'v14';
 
   function registerServiceWorker() {
     const badgeText = document.getElementById('offlineText');
@@ -1468,6 +1470,23 @@
   }
 
   /* ---------- TAB 4: CHECKLIST & SOUVENIRS ---------- */
+  const SOUVENIR_REGION_OPTIONS = [
+    { id: 'christchurch', label: '基督城' },
+    { id: 'oamaru', label: '奧馬魯' },
+    { id: 'mtcook', label: '特威澤爾 / 庫克山' },
+    { id: 'queenstown', label: '皇后鎮 / 箭鎮' },
+    { id: 'fiordland', label: '蒂阿瑙 / 米佛峽灣' },
+    { id: 'wanaka', label: '瓦納卡' },
+    { id: 'tekapo', label: '蒂卡波湖' },
+    { id: 'supermarket', label: '超市掃貨 🛒' },
+    { id: 'other', label: '其他地點' }
+  ];
+
+  function getSouvenirRegionLabel(regionId) {
+    const found = SOUVENIR_REGION_OPTIONS.find((r) => r.id === regionId);
+    return found ? found.label : '';
+  }
+
   function renderSouvenirCardHtml(item, regionLabel = '') {
     const bought = !!state.checks[item.id];
     const twdStr = computeDynamicTwd(item, state.fx.rate, false);
@@ -1510,6 +1529,155 @@
     `;
   }
 
+  function renderCustomSouvenirCardHtml(item) {
+    const bought = !!state.checks[item.id];
+    const regLabel = getSouvenirRegionLabel(item.regionId);
+    const locDisplay = item.location && regLabel && item.regionId !== 'other' && !item.location.includes(regLabel.split(' ')[0])
+      ? `${regLabel} · ${item.location}`
+      : (item.location || regLabel || '未指定地點');
+    const navQuery = item.location ? `${item.location} New Zealand` : '';
+
+    return `
+      <div class="souv-card ${bought ? 'bought' : ''}" style="border-left: 3.5px solid var(--warm);">
+        <div class="souv-top">
+          <label class="souv-check-wrap">
+            <input type="checkbox" data-souv-check="${esc(item.id)}" ${bought ? 'checked' : ''} />
+            <div style="min-width:0; flex:1;">
+              <div style="display:flex; flex-wrap:wrap; gap:5px; margin-bottom:4px;">
+                <span class="badge badge-accent">📍 ${esc(locDisplay)}</span>
+                ${item.recipient ? `<span class="badge badge-warn">🎁 給：${esc(item.recipient)}</span>` : ''}
+              </div>
+              <div class="souv-name">${esc(item.name)}</div>
+            </div>
+          </label>
+        </div>
+        ${item.note ? `<div class="menu-dish-desc">📝 ${esc(item.note)}</div>` : ''}
+        <div class="action-chips" style="margin-top:8px;">
+          ${navQuery ? `<a class="chip-btn" href="${buildMapUrl(navQuery)}" target="_blank" rel="noopener">🧭 導航</a>` : ''}
+          <button type="button" class="chip-btn" data-edit-csouv="${esc(item.id)}">✏️ 編輯</button>
+          <button type="button" class="chip-btn" data-del-csouv="${esc(item.id)}">🗑️ 刪除</button>
+        </div>
+      </div>
+    `;
+  }
+
+  function openCustomSouvenirModal(editId = null, presetRegionId = null, onDone = null) {
+    const existing = editId ? state.customSouvenirs.find((i) => i.id === editId) : null;
+    const defaultReg = existing?.regionId
+      || (presetRegionId && SOUVENIR_REGION_OPTIONS.some((r) => r.id === presetRegionId) ? presetRegionId : '')
+      || (state.souvenirFilter && state.souvenirFilter !== 'all' && state.souvenirFilter !== 'custom' ? state.souvenirFilter : 'christchurch');
+
+    openModal(`
+      <div class="card-header" style="margin-bottom:8px;">
+        <div>
+          <h3 class="card-title">${existing ? '✏️ 編輯伴手禮' : '💝 新增想買的伴手禮'}</h3>
+          <p class="card-subtitle">存在手機本機離線可用，也可透過「工具」備份檔分享同步</p>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" id="closeModalBtn">關閉</button>
+      </div>
+
+      <form id="customSouvForm" style="display:flex; flex-direction:column; gap:10px;">
+        <div>
+          <label class="section-label" style="display:block; margin:0 0 4px;">📍 地點（所屬城鎮＋店名／詳細地點）</label>
+          <select id="csRegionSelect" class="select-field" style="margin-bottom:6px;">
+            ${SOUVENIR_REGION_OPTIONS.map((r) => `
+              <option value="${esc(r.id)}" ${defaultReg === r.id ? 'selected' : ''}>${esc(r.label)}</option>
+            `).join('')}
+          </select>
+          <input type="text" id="csLocationInput" class="input-field" style="min-height:40px; font-size:14px;"
+                 value="${esc(existing?.location || '')}" placeholder="選填詳細地點／店名（例：Chemist Warehouse、箭鎮糖果店…）" />
+        </div>
+
+        <div>
+          <label class="section-label" style="display:block; margin:0 0 4px;">🎁 品項 *</label>
+          <input type="text" id="csNameInput" class="input-field" style="min-height:40px; font-size:14px;"
+                 value="${esc(existing?.name || '')}" placeholder="例如：麥盧卡蜂蜜 UMF15+ 2罐、薰衣草護手霜…" required />
+        </div>
+
+        <div>
+          <label class="section-label" style="display:block; margin:0 0 4px;">👤 給誰</label>
+          <input type="text" id="csRecipientInput" class="input-field" style="min-height:40px; font-size:14px;"
+                 value="${esc(existing?.recipient || '')}" placeholder="例如：媽媽、同事、好友、自己…" />
+        </div>
+
+        <div>
+          <label class="section-label" style="display:block; margin:0 0 4px;">📝 Note 備註</label>
+          <textarea id="csNoteInput" class="note-textarea" style="min-height:70px;"
+                    placeholder="例如：口味、數量、預算、記得放託運…">${esc(existing?.note || '')}</textarea>
+        </div>
+
+        <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:4px;">
+          <button type="submit" class="btn btn-primary btn-sm" style="flex:1;">
+            ${existing ? '💾 儲存修改' : '✅ 加入伴手禮清單'}
+          </button>
+          ${!existing ? `<button type="button" class="btn btn-secondary btn-sm" id="csSaveAndMoreBtn">＋ 存完繼續加</button>` : ''}
+        </div>
+      </form>
+    `);
+
+    document.getElementById('closeModalBtn')?.addEventListener('click', closeModal);
+    document.getElementById('csNameInput')?.focus();
+
+    const saveItem = (keepOpen) => {
+      const regionId = document.getElementById('csRegionSelect')?.value || 'other';
+      const location = (document.getElementById('csLocationInput')?.value || '').trim();
+      const name = (document.getElementById('csNameInput')?.value || '').trim();
+      const recipient = (document.getElementById('csRecipientInput')?.value || '').trim();
+      const note = (document.getElementById('csNoteInput')?.value || '').trim();
+
+      if (!name) {
+        showToast('請輸入伴手禮「品項」名稱');
+        document.getElementById('csNameInput')?.focus();
+        return false;
+      }
+
+      if (existing) {
+        existing.regionId = regionId;
+        existing.location = location;
+        existing.name = name;
+        existing.recipient = recipient;
+        existing.note = note;
+        showToast(`✅ 已更新：${name}`);
+      } else {
+        state.customSouvenirs.unshift({
+          id: `cs_${Date.now()}`,
+          regionId,
+          location,
+          name,
+          recipient,
+          note
+        });
+        showToast(`✅ 已加入伴手禮：${name}`);
+      }
+
+      saveJSON(STORAGE_KEYS.customSouvenirs, state.customSouvenirs);
+
+      if (keepOpen) {
+        document.getElementById('csNameInput').value = '';
+        document.getElementById('csRecipientInput').value = '';
+        document.getElementById('csNoteInput').value = '';
+        document.getElementById('csNameInput')?.focus();
+        if (state.activeTab === 'checklist') renderMain();
+      } else {
+        if (typeof onDone === 'function') onDone();
+        else {
+          closeModal();
+          renderMain();
+        }
+      }
+      return true;
+    };
+
+    document.getElementById('customSouvForm')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      saveItem(false);
+    });
+
+    document.getElementById('csSaveAndMoreBtn')?.addEventListener('click', () => {
+      saveItem(true);
+    });
+  }
+
   function openSouvenirRegionModal(regionId) {
     const data = state.souvenirs;
     if (!data || !Array.isArray(data.regions)) {
@@ -1519,6 +1687,8 @@
     }
     const reg = data.regions.find((r) => r.id === regionId) || data.regions[0];
     if (!reg) return;
+
+    const customForReg = state.customSouvenirs.filter((i) => i.regionId === reg.id);
 
     openModal(`
       <div class="card-header" style="margin-bottom:8px;">
@@ -1530,10 +1700,21 @@
         <button type="button" class="btn btn-secondary btn-sm" id="closeModalBtn">關閉</button>
       </div>
       <div style="margin-top:8px;">
+        ${customForReg.length ? `
+          <div class="menu-section-head" style="margin-top:0;">
+            <span>💝 自行新增（${esc(reg.name)}）</span>
+            <span style="font-size:11.5px; opacity:0.75;">${customForReg.length} 項</span>
+          </div>
+          ${customForReg.map((item) => renderCustomSouvenirCardHtml(item)).join('')}
+          <div class="menu-section-head"><span>⭐ 當地推薦參考</span></div>
+        ` : ''}
         ${(reg.items || []).map((item) => renderSouvenirCardHtml(item)).join('')}
       </div>
       <div class="booked-menu-footer-cta">
-        <button type="button" class="btn btn-primary btn-sm" id="jumpAllSouvenirsBtn">
+        <button type="button" class="btn btn-primary btn-sm" id="addRegCustomSouvBtn">
+          ＋ 新增「${esc(reg.name)}」想買的伴手禮
+        </button>
+        <button type="button" class="btn btn-secondary btn-sm" id="jumpAllSouvenirsBtn">
           🎁 查看全南島伴手禮＆超市掃貨清單 →
         </button>
       </div>
@@ -1547,6 +1728,24 @@
         saveJSON(STORAGE_KEYS.checks, state.checks);
         openSouvenirRegionModal(regionId);
       });
+    });
+    card?.querySelectorAll('[data-edit-csouv]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        openCustomSouvenirModal(btn.dataset.editCsouv, reg.id, () => openSouvenirRegionModal(regionId));
+      });
+    });
+    card?.querySelectorAll('[data-del-csouv]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.delCsouv;
+        state.customSouvenirs = state.customSouvenirs.filter((i) => i.id !== id);
+        delete state.checks[id];
+        saveJSON(STORAGE_KEYS.customSouvenirs, state.customSouvenirs);
+        saveJSON(STORAGE_KEYS.checks, state.checks);
+        openSouvenirRegionModal(regionId);
+      });
+    });
+    document.getElementById('addRegCustomSouvBtn')?.addEventListener('click', () => {
+      openCustomSouvenirModal(null, reg.id, () => openSouvenirRegionModal(regionId));
     });
     document.getElementById('jumpAllSouvenirsBtn')?.addEventListener('click', () => {
       closeModal();
@@ -1591,14 +1790,33 @@
         return;
       }
 
-      const allItems = data.regions.flatMap((r) => r.items || []);
-      const boughtCount = allItems.filter((i) => state.checks[i.id]).length;
-      const shownRegions = state.souvenirFilter === 'all'
-        ? data.regions
-        : data.regions.filter((r) => r.id === state.souvenirFilter);
+      const allBuiltIn = data.regions.flatMap((r) => r.items || []);
+      const customList = state.customSouvenirs || [];
+      const totalCount = allBuiltIn.length + customList.length;
+      const boughtCount =
+        allBuiltIn.filter((i) => state.checks[i.id]).length +
+        customList.filter((i) => state.checks[i.id]).length;
+      const customBoughtCount = customList.filter((i) => state.checks[i.id]).length;
+      const hasOtherCustom = customList.some((i) => i.regionId === 'other');
+
+      const isCustomOnly = state.souvenirFilter === 'custom';
+      const isOtherOnly = state.souvenirFilter === 'other';
+      const shownRegions = (isCustomOnly || isOtherOnly)
+        ? []
+        : (state.souvenirFilter === 'all'
+          ? data.regions
+          : data.regions.filter((r) => r.id === state.souvenirFilter));
 
       root.innerHTML = `
         ${subtabBarHtml}
+
+        <section class="menu-cta-card" style="margin-bottom:10px;">
+          <div>
+            <h3>💝 手動新增想買的伴手禮</h3>
+            <p>可記錄「地點、品項、給誰、Note」${customList.length ? ` · 目前自訂 ${customList.length} 項（已買 ${customBoughtCount}）` : ''}</p>
+          </div>
+          <button type="button" class="menu-cta-btn" id="openAddCustomSouvBtn">＋ 新增</button>
+        </section>
 
         <details class="card" style="cursor:pointer;">
           <summary style="font-weight:700; font-size:14.5px; list-style:none; display:flex; justify-content:space-between; align-items:center;">
@@ -1616,31 +1834,61 @@
 
         <div class="seg-scroll" id="souvRegionTabs">
           <button type="button" class="seg-btn ${state.souvenirFilter === 'all' ? 'active' : ''}" data-souv-filter="all">
-            全部 (${allItems.length})
+            全部 (${totalCount})
+          </button>
+          <button type="button" class="seg-btn ${isCustomOnly ? 'active' : ''}" data-souv-filter="custom">
+            💝 自行新增 (${customList.length})
           </button>
           ${data.regions.map((r) => `
             <button type="button" class="seg-btn ${state.souvenirFilter === r.id ? 'active' : ''}" data-souv-filter="${esc(r.id)}">
               ${esc(r.name)}
             </button>
           `).join('')}
+          ${hasOtherCustom ? `
+            <button type="button" class="seg-btn ${isOtherOnly ? 'active' : ''}" data-souv-filter="other">
+              其他地點
+            </button>
+          ` : ''}
         </div>
 
         <div style="display:flex; justify-content:space-between; align-items:center; margin:0 2px 10px; font-size:12.5px; color:var(--text-muted);">
           <span>勾選即可記錄「已買」，匯率 1 NZD ≈ NT$${esc(state.fx.rate)}</span>
-          <span class="badge badge-ok">已買 ${boughtCount} / ${allItems.length}</span>
+          <span class="badge badge-ok">已買 ${boughtCount} / ${totalCount}</span>
         </div>
 
-        ${shownRegions.map((reg) => `
-          <div class="menu-section-head" style="margin-top:10px;">
-            <span>📍 ${esc(reg.name)}</span>
-            <span style="font-size:11.5px; opacity:0.75;">${(reg.items || []).length} 項</span>
-          </div>
-          <p style="margin:0 2px 9px; font-size:12.5px; color:var(--text-secondary);">${esc(reg.vibe || '')}</p>
-          ${(reg.items || []).map((item) => renderSouvenirCardHtml(item)).join('')}
-        `).join('')}
+        ${(state.souvenirFilter === 'all' || isCustomOnly || isOtherOnly) ? (() => {
+          const listToShow = isOtherOnly ? customList.filter((i) => i.regionId === 'other') : customList;
+          if (!listToShow.length && !isCustomOnly) return '';
+          return `
+            <div class="menu-section-head" style="margin-top:8px;">
+              <span>💝 ${isOtherOnly ? '其他地點（自行新增）' : '自行新增的伴手禮清單'}</span>
+              <span style="font-size:11.5px; opacity:0.75;">${listToShow.length} 項</span>
+            </div>
+            ${listToShow.length
+              ? listToShow.map((item) => renderCustomSouvenirCardHtml(item)).join('')
+              : `<article class="card"><p class="card-subtitle" style="margin:0;">還沒有手動新增的伴手禮，點上方「＋ 新增」就可以記下地點、品項、給誰和 Note 囉！</p></article>`}
+          `;
+        })() : ''}
+
+        ${shownRegions.map((reg) => {
+          const regCustoms = state.souvenirFilter === 'all' ? [] : customList.filter((i) => i.regionId === reg.id);
+          return `
+            <div class="menu-section-head" style="margin-top:10px;">
+              <span>📍 ${esc(reg.name)}</span>
+              <span style="font-size:11.5px; opacity:0.75;">${regCustoms.length + (reg.items || []).length} 項</span>
+            </div>
+            <p style="margin:0 2px 9px; font-size:12.5px; color:var(--text-secondary);">${esc(reg.vibe || '')}</p>
+            ${regCustoms.map((item) => renderCustomSouvenirCardHtml(item)).join('')}
+            ${(reg.items || []).map((item) => renderSouvenirCardHtml(item)).join('')}
+          `;
+        }).join('')}
       `;
 
       root.querySelectorAll('.seg-scroll').forEach((el) => enableHorizontalDragAndWheel(el));
+
+      document.getElementById('openAddCustomSouvBtn')?.addEventListener('click', () => {
+        openCustomSouvenirModal(null, null);
+      });
 
       root.querySelectorAll('[data-cl-id]').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -1662,6 +1910,25 @@
         cb.addEventListener('change', () => {
           state.checks[cb.dataset.souvCheck] = cb.checked;
           saveJSON(STORAGE_KEYS.checks, state.checks);
+          renderChecklist(root);
+        });
+      });
+
+      root.querySelectorAll('[data-edit-csouv]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          openCustomSouvenirModal(btn.dataset.editCsouv);
+        });
+      });
+
+      root.querySelectorAll('[data-del-csouv]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.delCsouv;
+          const target = state.customSouvenirs.find((i) => i.id === id);
+          state.customSouvenirs = state.customSouvenirs.filter((i) => i.id !== id);
+          delete state.checks[id];
+          saveJSON(STORAGE_KEYS.customSouvenirs, state.customSouvenirs);
+          saveJSON(STORAGE_KEYS.checks, state.checks);
+          showToast(target ? `已刪除：${target.name}` : '已刪除自訂伴手禮');
           renderChecklist(root);
         });
       });
@@ -2396,6 +2663,7 @@
           fxMeta: state.fx.meta,
           expenses: state.expenses,
           orderCarts: state.orderCarts,
+          customSouvenirs: state.customSouvenirs,
           menuHistory: state.menu.history,
           historyLog: state.historyGuide.history
         }
@@ -2455,6 +2723,10 @@
         if (d.orderCarts && typeof d.orderCarts === 'object') {
           state.orderCarts = d.orderCarts;
           saveJSON(STORAGE_KEYS.orderCarts, state.orderCarts);
+        }
+        if (Array.isArray(d.customSouvenirs)) {
+          state.customSouvenirs = d.customSouvenirs;
+          saveJSON(STORAGE_KEYS.customSouvenirs, state.customSouvenirs);
         }
         if (Array.isArray(d.menuHistory)) {
           state.menu.history = d.menuHistory.slice(0, 10);
