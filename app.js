@@ -25,7 +25,8 @@
     menuHistory: 'nz2026_menu_history_v1',
     historyLog: 'nz2026_history_guide_log_v1',
     orderCarts: 'nz2026_order_carts_v1',
-    customSouvenirs: 'nz2026_custom_souvenirs_v1'
+    customSouvenirs: 'nz2026_custom_souvenirs_v1',
+    stayOverrides: 'nz2026_stay_overrides_v1'
   };
 
   const state = {
@@ -43,6 +44,7 @@
     customItems: loadJSON(STORAGE_KEYS.customItems, {}),
     dayNotes: loadJSON(STORAGE_KEYS.dayNotes, {}),
     lockboxNotes: loadJSON(STORAGE_KEYS.lockboxNotes, {}),
+    stayOverrides: loadJSON(STORAGE_KEYS.stayOverrides, {}),
     quickMemo: loadJSON(STORAGE_KEYS.quickMemo, {
       plate: '',
       fuelType: '91 無鉛汽油（取車確認）',
@@ -720,7 +722,7 @@
     showToast('已鎖定並清除本機自動登入');
   }
 
-  const APP_VERSION = 'v14';
+  const APP_VERSION = 'v15';
 
   function registerServiceWorker() {
     const badgeText = document.getElementById('offlineText');
@@ -954,16 +956,17 @@
         <div class="timeline-list">
           ${d.booked.map((b) => {
             const menuKey = findBookedMenuKey(b.title);
+            const effCode = getEffectiveBookedCode(b);
             return `
             <div class="timeline-item">
               <div class="timeline-time">${esc(b.time)}</div>
               <div class="timeline-body">
                 <h4>${esc(b.title)}</h4>
                 <p>${esc(b.detail)}</p>
-                ${(menuKey || b.code || b.phone || b.address) ? `
+                ${(menuKey || effCode || b.phone || b.address) ? `
                   <div class="action-chips">
                     ${menuKey ? `<button type="button" class="chip-btn menu-chip" data-open-menu="${esc(menuKey)}">📖 看中文菜單</button>` : ''}
-                    ${b.code ? `<button type="button" class="chip-btn code-chip" data-copy="${esc(b.code)}">📋 #${esc(b.code)}</button>` : ''}
+                    ${effCode ? `<button type="button" class="chip-btn code-chip" data-copy="${esc(effCode)}">📋 #${esc(effCode)}</button>` : ''}
                     ${b.phone ? `<a class="chip-btn" href="tel:${esc(b.phone)}">📞 撥號</a>` : ''}
                     ${b.address ? `<a class="chip-btn" href="${buildMapUrl(b.address)}" target="_blank" rel="noopener">📍 地圖</a>` : ''}
                   </div>
@@ -1140,6 +1143,129 @@
     `;
   }
 
+  /* ---------- Stay Override Helpers ---------- */
+  function getEffectiveStay(stay) {
+    if (!stay) return stay;
+    const ov = state.stayOverrides && state.stayOverrides[stay.id];
+    if (!ov || typeof ov !== 'object') return stay;
+    return { ...stay, ...ov };
+  }
+
+  function findMatchingStayForBooked(bookedItem) {
+    if (!bookedItem || !state.trip || !Array.isArray(state.trip.stays)) return null;
+    const title = String(bookedItem.title || '').toLowerCase();
+    const addr = String(bookedItem.address || '').toLowerCase();
+    return state.trip.stays.find((s) => {
+      const name = String(s.name || '').toLowerCase();
+      if (name && name.length >= 4 && title.includes(name)) return true;
+      const sAddr = String(s.address || '').toLowerCase();
+      if (addr && sAddr && addr === sAddr && title.includes('入住')) return true;
+      return false;
+    }) || null;
+  }
+
+  function getEffectiveBookedCode(bookedItem) {
+    if (!bookedItem) return '';
+    const matched = findMatchingStayForBooked(bookedItem);
+    if (matched) {
+      const eff = getEffectiveStay(matched);
+      if (eff && eff.code) return eff.code;
+    }
+    return bookedItem.code || '';
+  }
+
+  function getTripForEncryption() {
+    const cloned = JSON.parse(JSON.stringify(state.trip || {}));
+    if (Array.isArray(cloned.stays)) {
+      cloned.stays = cloned.stays.map((s) => getEffectiveStay(s));
+    }
+    if (Array.isArray(cloned.days) && Array.isArray(cloned.stays)) {
+      cloned.days.forEach((day) => {
+        if (!Array.isArray(day.booked)) return;
+        day.booked.forEach((b) => {
+          const effCode = getEffectiveBookedCode(b);
+          if (effCode) b.code = effCode;
+        });
+      });
+    }
+    return cloned;
+  }
+
+  function openEditStayModal(rawStay) {
+    const eff = getEffectiveStay(rawStay);
+    const hasOverride = !!(state.stayOverrides && state.stayOverrides[rawStay.id]);
+    openModal(`
+      <div class="card-header">
+        <div>
+          <span class="badge badge-accent">${esc(eff.city)} · ${esc(eff.platform)}</span>
+          <h3 class="card-title" style="margin-top:6px;">✏️ 編輯住宿資訊</h3>
+          <p class="card-subtitle">${esc(eff.name)}（${esc(eff.dates)}）</p>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" id="closeEditStayBtn">關閉</button>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:10px; margin-top:10px;">
+        <div>
+          <label class="section-label" style="display:block; margin:0 0 4px;">📋 訂房確認碼（Confirmation / Ref）</label>
+          <input type="text" id="editStayCode" class="input-field" value="${esc(eff.code || '')}" placeholder="例如：ABC123456" autocomplete="off" />
+        </div>
+        <div>
+          <label class="section-label" style="display:block; margin:0 0 4px;">🛏️ 房型 / 訂房人備註</label>
+          <input type="text" id="editStayRoom" class="input-field" value="${esc(eff.room || '')}" placeholder="例如：雙人房（純房／含早餐）" />
+        </div>
+        <div>
+          <label class="section-label" style="display:block; margin:0 0 4px;">💰 費用與付款狀態</label>
+          <input type="text" id="editStayCost" class="input-field" value="${esc(eff.cost || '')}" placeholder="例如：NZD 350（已付清）" />
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <div>
+            <label class="section-label" style="display:block; margin:0 0 4px;">🕒 入住時間</label>
+            <input type="text" id="editStayCheckin" class="input-field" value="${esc(eff.checkin || '')}" />
+          </div>
+          <div>
+            <label class="section-label" style="display:block; margin:0 0 4px;">🕙 退房時間</label>
+            <input type="text" id="editStayCheckout" class="input-field" value="${esc(eff.checkout || '')}" />
+          </div>
+        </div>
+        <div>
+          <label class="section-label" style="display:block; margin:0 0 4px;">📝 備忘 / 入住提醒</label>
+          <textarea id="editStayNote" class="input-field" rows="3" style="min-height:76px; resize:vertical;">${esc(eff.note || '')}</textarea>
+        </div>
+        <div class="alert-box alert-info" style="margin:2px 0; font-size:12.5px;">
+          💡 儲存後會<strong>立即生效</strong>並同步顯示於當日行程與離線本機；如需同步給同行者，可至「工具 → 匯出本機備份」或「設定／更改解鎖密碼」重新產生加密檔。
+        </div>
+        <div style="display:flex; gap:8px; margin-top:2px;">
+          <button type="button" class="btn btn-primary" id="saveEditStayBtn" style="flex:1;">💾 儲存修改</button>
+          ${hasOverride ? `<button type="button" class="btn btn-secondary" id="resetEditStayBtn">↺ 還原預設</button>` : ''}
+        </div>
+      </div>
+    `);
+
+    document.getElementById('closeEditStayBtn')?.addEventListener('click', closeModal);
+    document.getElementById('saveEditStayBtn')?.addEventListener('click', () => {
+      const updated = {
+        code: (document.getElementById('editStayCode')?.value || '').trim(),
+        room: (document.getElementById('editStayRoom')?.value || '').trim(),
+        cost: (document.getElementById('editStayCost')?.value || '').trim(),
+        checkin: (document.getElementById('editStayCheckin')?.value || '').trim(),
+        checkout: (document.getElementById('editStayCheckout')?.value || '').trim(),
+        note: (document.getElementById('editStayNote')?.value || '').trim()
+      };
+      state.stayOverrides[rawStay.id] = updated;
+      saveJSON(STORAGE_KEYS.stayOverrides, state.stayOverrides);
+      closeModal();
+      renderCurrentTab();
+      showToast('✅ 住宿資訊已更新並儲存到本機！');
+    });
+
+    document.getElementById('resetEditStayBtn')?.addEventListener('click', () => {
+      delete state.stayOverrides[rawStay.id];
+      saveJSON(STORAGE_KEYS.stayOverrides, state.stayOverrides);
+      closeModal();
+      renderCurrentTab();
+      showToast('↺ 已還原這筆住宿的預設資料');
+    });
+  }
+
   /* ---------- TAB 2: BOOKINGS ---------- */
   function renderBookings(root) {
     const trip = state.trip;
@@ -1153,13 +1279,18 @@
 
     let bodyHtml = '';
     if (state.bookingSubtab === 'stays') {
-      bodyHtml = trip.stays.map((s) => {
+      bodyHtml = trip.stays.map((rawStay) => {
+        const s = getEffectiveStay(rawStay);
+        const isEdited = !!(state.stayOverrides && state.stayOverrides[s.id]);
         const lockVal = state.lockboxNotes[s.id] || '';
         return `
           <article class="card">
             <div class="card-header">
               <div>
-                <span class="badge badge-accent">${esc(s.city)} · ${esc(s.platform)}</span>
+                <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+                  <span class="badge badge-accent">${esc(s.city)} · ${esc(s.platform)}</span>
+                  ${isEdited ? `<span class="badge badge-ok">已本機更新</span>` : ''}
+                </div>
                 <h3 class="card-title" style="margin-top:6px;">${esc(s.name)}</h3>
                 <p class="card-subtitle">${esc(s.dates)}</p>
               </div>
@@ -1176,6 +1307,7 @@
               <a class="chip-btn" href="${buildMapUrl(s.address)}" target="_blank" rel="noopener">🧭 導航</a>
               ${s.phone ? `<a class="chip-btn" href="tel:${esc(s.phone)}">📞 ${esc(s.phoneDisplay || s.phone)}</a>` : ''}
               ${s.email ? `<button type="button" class="chip-btn" data-copy="${esc(s.email)}">✉️ 複製 Email</button>` : ''}
+              <button type="button" class="chip-btn" data-edit-stay="${esc(s.id)}">✏️ ${s.code ? '編輯資訊' : '補填確認碼'}</button>
             </div>
             ${s.hasLockbox ? `
               <div style="margin-top:10px;">
@@ -1335,6 +1467,13 @@
       input.addEventListener('input', (e) => {
         state.lockboxNotes[input.dataset.lockbox] = e.target.value;
         saveJSON(STORAGE_KEYS.lockboxNotes, state.lockboxNotes);
+      });
+    });
+
+    root.querySelectorAll('[data-edit-stay]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const stay = (trip.stays || []).find((x) => x.id === btn.dataset.editStay);
+        if (stay) openEditStayModal(stay);
       });
     });
 
@@ -2658,6 +2797,7 @@
           customItems: state.customItems,
           dayNotes: state.dayNotes,
           lockboxNotes: state.lockboxNotes,
+          stayOverrides: state.stayOverrides,
           quickMemo: state.quickMemo,
           fxRate: state.fx.rate,
           fxMeta: state.fx.meta,
@@ -2703,6 +2843,10 @@
         if (d.lockboxNotes && typeof d.lockboxNotes === 'object') {
           state.lockboxNotes = d.lockboxNotes;
           saveJSON(STORAGE_KEYS.lockboxNotes, state.lockboxNotes);
+        }
+        if (d.stayOverrides && typeof d.stayOverrides === 'object') {
+          state.stayOverrides = d.stayOverrides;
+          saveJSON(STORAGE_KEYS.stayOverrides, state.stayOverrides);
         }
         if (d.quickMemo && typeof d.quickMemo === 'object') {
           state.quickMemo = { ...state.quickMemo, ...d.quickMemo };
@@ -4642,7 +4786,7 @@ ${modeInstruction}${noteLine}
       btn.disabled = true;
       btn.textContent = '本機 60 萬次 PBKDF2 + AES-256 加密中…';
       try {
-        const encrypted = await CryptoVault.encryptObject(state.trip, p1);
+        const encrypted = await CryptoVault.encryptObject(getTripForEncryption(), p1);
         lastJsonStr = JSON.stringify(encrypted, null, 2);
         document.getElementById('encOutput').value = lastJsonStr;
         document.getElementById('encResultWrap').classList.remove('hidden');
