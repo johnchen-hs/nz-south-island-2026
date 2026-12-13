@@ -694,8 +694,51 @@
     return bestReg;
   }
 
+  function applyScheduleTimingUpdates(tripData) {
+    if (!tripData || !Array.isArray(tripData.days)) return tripData;
+    const ensureAlert = (day, marker, type, text) => {
+      if (!Array.isArray(day.alerts)) day.alerts = [];
+      if (!day.alerts.some((a) => String(a.text || '').includes(marker))) {
+        day.alerts.push({ type, text });
+      }
+    };
+    tripData.days.forEach((day) => {
+      if (day.day === 2) {
+        day.driveTime = '約 15 分';
+        day.distance = '7 km';
+      } else if (day.day === 4) {
+        day.distance = '145 km（直達）';
+        ensureAlert(
+          day,
+          '233 km',
+          'warn',
+          '車程提醒：若象石群＋Clay Cliffs＋Hot Tubs＋普卡基鮭魚全部順遊，總里程約 233 km、純開車約 3–3.5 小時，含停留約 16:30–17:00 才抵 Twizel；建議 Hot Tubs 與 Clay Cliffs 擇一，或鮭魚改隔日從庫克山回程順路吃。'
+        );
+      } else if (day.day === 5) {
+        day.driveTime = '單程約 55 分';
+      } else if (day.day === 6) {
+        ensureAlert(
+          day,
+          '三選二',
+          'warn',
+          '車程提醒：純開車約 2.7 小時，退房至入住間僅剩約 2.3 小時停留，Cromwell／Kawarau Bridge／Gibbston 建議三選二；旺季 Frankton 超市人潮多，至少預留 1 小時採買。'
+        );
+      } else if (day.day === 11) {
+        day.driveTime = '約 3.3 小時';
+      } else if (day.day === 14) {
+        ensureAlert(
+          day,
+          '全程最長駕駛日',
+          'warn',
+          '全程最長駕駛日：純開車約 5–5.5 小時，含 Tekapo 午餐與約翰山實際約 17:30–18:00 抵基督城；建議兩人輪流開，中途可在 Fairlie 或 Geraldine 休息。'
+        );
+      }
+    });
+    return tripData;
+  }
+
   function openUnlockedApp(tripData) {
-    state.trip = tripData;
+    state.trip = applyScheduleTimingUpdates(tripData);
     state.activeDayIndex = detectDefaultDayIndex(tripData.days);
     document.getElementById('lockScreen').classList.add('hidden');
     document.getElementById('appShell').classList.remove('hidden');
@@ -722,7 +765,7 @@
     showToast('已鎖定並清除本機自動登入');
   }
 
-  const APP_VERSION = 'v19';
+  const APP_VERSION = 'v20';
 
   function registerServiceWorker() {
     const badgeText = document.getElementById('offlineText');
