@@ -722,7 +722,7 @@
     showToast('已鎖定並清除本機自動登入');
   }
 
-  const APP_VERSION = 'v18';
+  const APP_VERSION = 'v19';
 
   function registerServiceWorker() {
     const badgeText = document.getElementById('offlineText');
@@ -2126,116 +2126,133 @@
     });
   }
 
-  const BUILT_IN_PACKING_CHECKLIST = {
-    id: 'packing',
-    title: '🧳 個人行李打包清單',
-    subtitle: '整合行前裝備、隨身小物與紐西蘭自駕避雷提醒，可逐項勾選並自行新增',
-    luggageGuide: [
+  const LUGGAGE_STRATEGY_GUIDE = [
+    {
+      tag: '🧳 託運主力：2 個 29 吋大箱（SUV 自駕黃金配置）',
+      text: '放進中型 SUV 後車廂約佔 7–8 成，剛好留空間放超市採買與隨身包，且蓋得上後車廂遮物簾（停車防盜關鍵，避免行李露在後座）。跨城換宿或樓梯房型每人一顆最剛好。去程建議只裝 6–7 分滿（衣物帶 5–6 天份輪洗），健行鞋直接穿腳上搭機最省空間；出發前量一下長＋寬＋高總和是否 ≤ 158 cm。'
+    },
+    {
+      tag: '🛍️ 回程防買爆密技：箱內塞 1 個折疊軟質大旅行袋',
+      text: '摺疊收在箱內幾乎不佔位；回程伴手禮買多時，把衣服、外套等不怕摔物品裝軟袋多託運 1 件，蜂蜜／酒類／玻璃罐與保健品全部用衣服包妥放 29 吋硬殼箱最安全。'
+    },
+    {
+      tag: '🎒 隨身主力：每人 1 個 18–25L 輕量後背包（勝過硬殼登機箱）',
+      text: '軟包好塞後車廂縫隙不搶後座，且搭機＋健行／搭船（步道、冰川船、峽灣遊船、看企鵝）一包兩用，方便裝水壺、防風外套、防曬、防沙蠅液、望遠鏡／相機與行動電源（選防潑水材質更佳）。'
+    },
+    {
+      tag: '👜 搭配小包＆絕對要手提隨身清單（勿丟託運）',
+      text: '每人配 1 個隨身小斜背包／腰包（逛街吃飯超輕便，搭機可塞進後背包）。務必隨身手提：護照、台灣＋國際駕照正本、主駕駛實體信用卡、行動電源／相機鋰電池、鋰電池款電動牙刷本體、≤100ml 透明液體袋、原包裝常備藥、薄外套＋一套備用貼身衣物。'
+    }
+  ];
+
+  function buildMergedPretripChecklist(rawPretrip) {
+    const byId = {};
+    ((rawPretrip && rawPretrip.groups) || []).forEach((g) => {
+      (g.items || []).forEach((item) => {
+        if (item && item.id) byId[item.id] = item;
+      });
+    });
+
+    const pick = (id, fallbackText) => ({
+      id,
+      text: (byId[id] && byId[id].text) || fallbackText
+    });
+
+    const preConfirmItems = [
+      pick('p1', 'NZeTA 電子旅行授權 + IVL 保育稅（出發前至少 72 小時透過官方 App 申請）'),
+      pick('p6', '旅平險／海外醫療險（備份保單與急難電話）'),
+      pick('p7', '雙網 eSIM 方案（存好 QR Code、起飛前掃描）'),
+      pick('q1', 'NZTD 紐西蘭旅客申報表（起飛前 24 小時線上提交）'),
       {
-        tag: '🧳 託運主力：2 個 29 吋大箱（SUV 自駕黃金配置）',
-        text: '放進中型 SUV 後車廂約佔 7–8 成，剛好留空間放超市採買與隨身包，且蓋得上後車廂遮物簾（停車防盜關鍵，避免行李露在後座）。跨城換宿或樓梯房型每人一顆最剛好。去程建議只裝 6–7 分滿（衣物帶 5–6 天份輪洗），健行鞋直接穿腳上搭機最省空間；出發前量一下長＋寬＋高總和是否 ≤ 158 cm。'
-      },
-      {
-        tag: '🛍️ 回程防買爆密技：箱內塞 1 個折疊軟質大旅行袋',
-        text: '摺疊收在箱內幾乎不佔位；回程伴手禮買多時，把衣服、外套等不怕摔物品裝軟袋多託運 1 件，蜂蜜／酒類／玻璃罐與保健品全部用衣服包妥放 29 吋硬殼箱最安全。'
-      },
-      {
-        tag: '🎒 隨身主力：每人 1 個 18–25L 輕量後背包（勝過硬殼登機箱）',
-        text: '軟包好塞後車廂縫隙不搶後座，且搭機＋健行／搭船（步道、冰川船、峽灣遊船、看企鵝）一包兩用，方便裝水壺、防風外套、防曬、防沙蠅液、望遠鏡／相機與行動電源（選防潑水材質更佳）。'
-      },
-      {
-        tag: '👜 搭配小包＆絕對要手提隨身清單（勿丟託運）',
-        text: '每人配 1 個隨身小斜背包／腰包（逛街吃飯超輕便，搭機可塞進後背包）。務必隨身手提：護照、台灣＋國際駕照正本、主駕駛實體信用卡、行動電源／相機鋰電池、鋰電池款電動牙刷本體、≤100ml 透明液體袋、原包裝常備藥、薄外套＋一套備用貼身衣物。'
+        id: 'p5',
+        text: `飛機選位確認（偏好靠窗）＆ ${(byId.p5 && byId.p5.text) || '活動票券離線備份（存 Wallet／截圖）'}`
       }
-    ],
-    groups: [
-      {
-        name: '✈️ 出發前最後校對',
-        items: [
-          { id: 'pk_pre_1', text: '辦理並確認旅平險／海外醫療險（備份保單與急難聯絡電話）' },
-          { id: 'pk_pre_2', text: '確認當地網路方案（eSIM QR Code 截圖與開通方式）' },
-          { id: 'pk_pre_3', text: '確認飛機選位（含偏好窗邊位確認）' },
-          { id: 'pk_pre_4', text: '透明夾鏈袋（登機隨身用，裝機場藥妝液體／乳液 ≤ 100ml）' }
-        ]
-      },
-      {
-        name: '🎒 隨身包與 3C 自駕配備',
-        items: [
-          { id: 'pk_bag_0', text: '隨身包組：18–25L 輕量後背包 ×2 ＋ 隨身小斜背包 ×2（護照、雙駕照、實體卡、行動電源一律手提）' },
-          { id: 'pk_bag_1', text: '隨身小物：牙線、衛生紙、護唇膏、護手霜（南島氣候極乾必備）' },
-          { id: 'pk_bag_2', text: '隨身防護：獨立包裝口罩、耳塞' },
-          { id: 'pk_bag_3', text: '隨身藥品：暈車藥、酵素（⚠️ 原包裝過海關，入境後再分裝）' },
-          { id: 'pk_bag_4', text: '手機配件：手機掛繩（搭船／拍照防手滑）' },
-          { id: 'pk_bag_5', text: '定位追蹤：AirTag（放托運行李與隨身包）' },
-          { id: 'pk_bag_6', text: '自駕必備：手機車架（導航用）＋ 車用充電線' },
-          { id: 'pk_bag_7', text: '3C 週邊：八字型轉接頭（Type I，230V）、訊號盒、遙控器（確認支援 100–240V）' }
-        ]
-      },
-      {
-        name: '👕 衣物、穿戴與收納',
-        items: [
-          { id: 'pk_clo_1', text: '水壺／保溫瓶（無論如何必帶，紐西蘭自來水可生飲、搭船可裝熱水）' },
-          { id: 'pk_clo_2', text: '短袖上衣（不管什麼天氣都要帶，南島白天大太陽穿剛好）' },
-          { id: 'pk_clo_3', text: '防曬防護：墨鏡、高係數防曬乳、帽子、薄外套（一定要帶）' },
-          { id: 'pk_clo_4', text: '防風保暖外套（看企鵝海風、冰川船、峽灣甲板與夜晚低溫必備）' },
-          { id: 'pk_clo_5', text: '長途飛行＆住宿放鬆組：拖鞋、充氣頸枕（另備一套貼身換洗衣放隨身包）' },
-          { id: 'pk_clo_6', text: '打包收納：塑膠袋（裝髒衣服）、小真空壓縮袋' },
-          { id: 'pk_clo_7', text: '行李箱配置：2×29 吋箱（去程裝 6–7 分滿、量三邊 ≤ 158cm）＋ 折疊備用大軟袋 1 個' }
-        ]
-      },
-      {
-        name: '🧼 個人衛生與洗漱',
-        items: [
-          { id: 'pk_hyg_1', text: '潔牙用品：電動牙刷（確認支援 100–240V）、牙膏、獨立包裝牙線' },
-          { id: 'pk_hyg_2', text: '旅行毛巾、衣架（Airbnb 洗衣晾衣用）' },
-          { id: 'pk_hyg_3', text: '防蚊／防沙蠅液（峽灣必備，建議含 DEET 或 Picaridin）' },
-          { id: 'pk_hyg_4', text: '消毒液、除臭噴霧、小香水、面膜' }
-        ]
-      },
-      {
-        name: '💄 美妝與保養',
-        items: [
-          { id: 'pk_bty_1', text: '彩妝：粉底液與日常彩妝用品' },
-          { id: 'pk_bty_2', text: '保養：個人保養品（南島乾燥加強保濕）' },
-          { id: 'pk_bty_3', text: '隱形眼鏡、保養液、眼藥水' }
-        ]
-      },
-      {
-        name: '💊 藥品與健康舒緩',
-        items: [
-          { id: 'pk_med_1', text: '健行舒緩：痠痛貼布、按腳器（確認支援 100–240V）' },
-          { id: 'pk_med_2', text: '常備藥品（⚠️ 先保留完整原廠包裝過紐西蘭海關，入境後再分裝一天份）' },
-          { id: 'pk_med_3', text: '酵素（應對麩質與奶類，保留原包裝申報最安心）' }
-        ]
-      },
-      {
-        name: '📝 雜物與車上小物',
-        items: [
-          { id: 'pk_misc_1', text: '文具：紙膠帶跟紙（打包標記／隨手備忘）' },
-          { id: 'pk_misc_2', text: '隨身小垃圾袋（自駕車上＆步道隨手打包垃圾）' }
-        ]
-      }
-    ]
-  };
+    ];
+
+    if (byId.p8 || byId.p9) {
+      const mergedNote = [byId.p8 && byId.p8.text, byId.p9 && byId.p9.text].filter(Boolean).join('；');
+      preConfirmItems.push({ id: 'p8', text: mergedNote });
+    }
+    preConfirmItems.push({ id: 'pk_map', text: '下載南島離線地圖（Google Maps / Maps.me）' });
+
+    return {
+      id: 'pretrip',
+      title: '行前、檢疫與打包總清單',
+      subtitle: '依「出發前辦妥 → 入境檢疫 → 隨身包 → 3C 車用 → 託運衣物 → 洗漱舒緩」整理，零重複可逐項打勾',
+      luggageGuide: LUGGAGE_STRATEGY_GUIDE,
+      groups: [
+        {
+          name: '1️⃣ 出發前辦妥＆行前確認',
+          items: preConfirmItems
+        },
+        {
+          name: '2️⃣ 嚴格入境檢疫檢查（打包最後複查）',
+          items: [
+            pick('q2', '零違禁品確認：無肉類／肉鬆／含肉泡麵、無新鮮蔬果、無蜂蜜蜂膠、無蛋類與生堅果（違者罰 NZD 400 起）'),
+            pick('q3', '食物誠實申報：凡攜帶任何食物／零食，NZTD 入境卡 Food 一律勾選 Yes'),
+            { id: 'q4', text: '健行鞋底刷洗乾淨：徹底清除泥土並於入境卡勾選戶外裝備（建議直接穿腳上搭機）' },
+            { id: 'q5', text: '藥品與酵素原包裝過海關：常備藥、暈車藥、酵素（應對麩質／奶類）先保留完整原廠包裝與英文處方／仿單申報，入境紐西蘭後再分裝成一天份' }
+          ]
+        },
+        {
+          name: '3️⃣ 隨身包必放（絕對不可託運！）',
+          items: [
+            { id: 'pk_bag_0', text: '隨身包組：18–25L 輕量後背包 ×2 ＋ 隨身小斜背包 ×2' },
+            { id: 'p2', text: '證件與取車命脈：護照正本（效期 6 個月以上）、台灣駕照正本 ＋ 國際駕照正本、主駕駛實體凸字信用卡' },
+            { id: 'g5', text: '鋰電池＆貴重 3C：行動電源、相機與電池、望遠鏡（看黃眼企鵝）、AirTag（托運箱與隨身包各放）、手機掛繩' },
+            { id: 'pk_pre_4', text: '登機液體＆機上舒適：透明夾鏈袋（≤ 100ml 乳液／保養品）、充氣頸枕、拖鞋、薄外套、一套備用貼身換洗衣' },
+            { id: 'pk_bag_1', text: '隨身乾燥＆日常小物：護唇膏、護手霜（南島極乾）、衛生紙、獨立包裝口罩、耳塞、眼藥水' }
+          ]
+        },
+        {
+          name: '4️⃣ 3C 電源與自駕車用（⚠️ 確認 100–240V）',
+          items: [
+            { id: 'g1', text: '八字型電源轉接頭（Type I，230V）＋ 多孔充電頭與充電線' },
+            { id: 'g6', text: '自駕導航組：手機車架 ＋ 車用充電線' },
+            { id: 'pk_bag_7', text: '其他 3C 週邊：訊號盒、遙控器（確認變壓器標示 100–240V）' }
+          ]
+        },
+        {
+          name: '5️⃣ 託運衣物、防曬與戶外裝備',
+          items: [
+            { id: 'pk_clo_7', text: '行李箱配置：2×29 吋箱（去程裝 6–7 分滿、三邊總和 ≤ 158 cm）＋ 折疊備用大軟袋 1 個（回程裝伴手禮）' },
+            { id: 'pk_clo_2', text: '衣物（5–6 天份輪洗）：短袖上衣（必帶，白天太陽下穿）、薄長褲與換洗衣物' },
+            { id: 'g4', text: '防風保暖與防曬：防風保暖外套（看企鵝海風、冰川船、峽灣甲板必備）、墨鏡、高係數防曬乳、遮陽帽' },
+            { id: 'pk_clo_1', text: '水壺／保溫瓶（必帶！紐西蘭自來水可生飲，搭船可裝熱水）' },
+            { id: 'pk_clo_6', text: '收納與洗衣：旅行毛巾、衣架（Airbnb 晾衣用）、裝髒衣塑膠袋、小真空壓縮袋' }
+          ]
+        },
+        {
+          name: '6️⃣ 洗漱保養、健行舒緩與雜物',
+          items: [
+            { id: 'pk_hyg_1', text: '潔牙清潔：電動牙刷（確認 100–240V）、牙膏、獨立包裝牙線' },
+            { id: 'pk_bty_1', text: '美妝保養：粉底液與彩妝、個人保濕保養品、面膜、隱形眼鏡與保養液' },
+            { id: 'g3', text: '防蚊與個人清潔：含 DEET 或 Picaridin 防蚊／防沙蠅液（米佛峽灣必備）、消毒液、除臭噴霧、小香水' },
+            { id: 'pk_med_1', text: '健行舒緩：痠痛貼布、按腳器（確認 100–240V，走完胡克谷／Mt Iron 救星）' },
+            { id: 'pk_misc_2', text: '車上＆雜物小物：隨身小垃圾袋（自駕車上必備）、紙膠帶與紙' }
+          ]
+        }
+      ]
+    };
+  }
 
   function renderChecklist(root) {
     const trip = state.trip;
-    const isSouvenirsTab = state.checklistSubtab === 'souvenirs';
-    const isPackingTab = state.checklistSubtab === 'packing';
+    if (state.checklistSubtab === 'packing') state.checklistSubtab = 'pretrip';
+    // Migrate any legacy custom items created under 'packing' into 'pretrip'
+    if (Array.isArray(state.customItems.packing) && state.customItems.packing.length) {
+      state.customItems.pretrip = [...(state.customItems.pretrip || []), ...state.customItems.packing];
+      delete state.customItems.packing;
+      saveJSON(STORAGE_KEYS.customItems, state.customItems);
+    }
 
-    const clShortMap = { pretrip: '行前＆檢疫', xmas: '超市大採買', carreturn: '還車檢查' };
+    const isSouvenirsTab = state.checklistSubtab === 'souvenirs';
+
+    const clShortMap = { pretrip: '行前＆打包', xmas: '超市大採買', carreturn: '還車檢查' };
     const subtabBarHtml = `
       <div class="seg-scroll">
-        ${trip.checklists.slice(0, 1).map((c) => `
-          <button type="button" class="seg-btn ${!isSouvenirsTab && !isPackingTab && state.checklistSubtab === c.id ? 'active' : ''}" data-cl-id="${esc(c.id)}">
-            ${esc(clShortMap[c.id] || c.title.split('（')[0])}
-          </button>
-        `).join('')}
-        <button type="button" class="seg-btn ${isPackingTab ? 'active' : ''}" data-cl-id="packing">
-          🧳 行李打包
-        </button>
-        ${trip.checklists.slice(1).map((c) => `
-          <button type="button" class="seg-btn ${!isSouvenirsTab && !isPackingTab && state.checklistSubtab === c.id ? 'active' : ''}" data-cl-id="${esc(c.id)}">
+        ${trip.checklists.map((c) => `
+          <button type="button" class="seg-btn ${!isSouvenirsTab && state.checklistSubtab === c.id ? 'active' : ''}" data-cl-id="${esc(c.id)}">
             ${esc(clShortMap[c.id] || c.title.split('（')[0])}
           </button>
         `).join('')}
@@ -2412,9 +2429,8 @@
       return;
     }
 
-    const list = isPackingTab
-      ? BUILT_IN_PACKING_CHECKLIST
-      : (trip.checklists.find((c) => c.id === state.checklistSubtab) || trip.checklists[0]);
+    const rawList = trip.checklists.find((c) => c.id === state.checklistSubtab) || trip.checklists[0];
+    const list = rawList && rawList.id === 'pretrip' ? buildMergedPretripChecklist(rawList) : rawList;
     const customs = state.customItems[list.id] || [];
     const allBuiltIn = list.groups.flatMap((g) => g.items);
     const totalCount = allBuiltIn.length + customs.length;
