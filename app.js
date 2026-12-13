@@ -79,6 +79,9 @@
       loading: false,
       resultText: '',
       errorText: '',
+      sectionFilter: 'all',
+      expandAll: false,
+      expandedDishes: {},
       history: loadJSON(STORAGE_KEYS.menuHistory, [])
     },
     historyGuide: {
@@ -96,7 +99,9 @@
     bookedMenuView: {
       key: '',
       sectionFilter: 'all',
-      holiday15: false
+      holiday15: false,
+      expandAll: false,
+      expandedDishes: {}
     },
     orderCarts: loadJSON(STORAGE_KEYS.orderCarts, {}),
     waiterNotes: {
@@ -765,7 +770,7 @@
     showToast('已鎖定並清除本機自動登入');
   }
 
-  const APP_VERSION = 'v20';
+  const APP_VERSION = 'v21';
 
   function registerServiceWorker() {
     const badgeText = document.getElementById('offlineText');
@@ -3769,7 +3774,8 @@ ${modeInstruction}${noteLine}
   function bindMenuOrderEvents(container, cartKey, onUpdate, onOpenWaiter) {
     if (!container || !cartKey) return;
     container.querySelectorAll('[data-cart-add]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
         const item = activeMenuItemLookup[btn.dataset.cartAdd];
         if (!item) return;
         setCartItemDelta(cartKey, item, 1);
@@ -3777,7 +3783,8 @@ ${modeInstruction}${noteLine}
       });
     });
     container.querySelectorAll('[data-cart-inc]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
         const item = activeMenuItemLookup[btn.dataset.cartInc];
         if (!item) return;
         setCartItemDelta(cartKey, item, 1);
@@ -3785,7 +3792,8 @@ ${modeInstruction}${noteLine}
       });
     });
     container.querySelectorAll('[data-cart-dec]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
         const item = activeMenuItemLookup[btn.dataset.cartDec];
         if (!item) return;
         setCartItemDelta(cartKey, item, -1);
@@ -3793,7 +3801,8 @@ ${modeInstruction}${noteLine}
       });
     });
     container.querySelectorAll('[data-cart-combo]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
         const combo = activeMenuComboLookup[Number(btn.dataset.cartCombo)];
         if (!combo) return;
         addComboToCart(cartKey, combo);
@@ -3801,6 +3810,19 @@ ${modeInstruction}${noteLine}
       });
     });
     container.querySelector('#openWaiterOrderBtn')?.addEventListener('click', onOpenWaiter);
+  }
+
+  function bindMenuExpandEvents(container, expandedMap) {
+    if (!container || !expandedMap) return;
+    container.querySelectorAll('[data-dish-card]').forEach((cardEl) => {
+      cardEl.addEventListener('click', (e) => {
+        if (e.target.closest('button, a, input, label')) return;
+        const key = cardEl.dataset.dishCard;
+        const isNowOpen = cardEl.classList.toggle('expanded');
+        if (isNowOpen) expandedMap[key] = true;
+        else delete expandedMap[key];
+      });
+    });
   }
 
   const WAITER_NOTE_OPTIONS = [
@@ -4043,6 +4065,8 @@ ${modeInstruction}${noteLine}
     const mult = holiday15 ? 1.15 : 1;
     const sectionFilter = opts.sectionFilter || 'all';
     const cartKey = opts.cartKey || '';
+    const expandAll = !!opts.expandAll;
+    const expandedDishes = opts.expandedDishes || {};
     const highlightWords = ['招牌', '必點', '推薦', '米其林', '生食', '微辣', '辣'];
     let html = '';
 
@@ -4123,19 +4147,24 @@ ${modeInstruction}${noteLine}
       .filter(({ idx }) => sectionFilter === 'all' || sectionFilter === `sec_${idx}`);
 
     let dishSeq = 0;
-    html += sectionsToRender.map(({ sec }) => `
+    html += sectionsToRender.map(({ sec, idx: secIdx }) => `
       <div class="menu-section-head">
         <span>${esc(sec.title || '品項')}</span>
         <span style="font-size:11.5px; opacity:0.75;">${(sec.items || []).length} 項</span>
       </div>
-      <div class="menu-dish-list">
-        ${(sec.items || []).map((item) => {
+      <div class="menu-dish-list compact">
+        ${(sec.items || []).map((item, itemIdx) => {
           const twdStr = computeDynamicTwd(item, fxRate, holiday15);
           const hasPrice = !!(item.priceNzd || twdStr);
           const tags = Array.isArray(item.tags) ? item.tags.filter(Boolean) : [];
           const dishId = item.enName || item.zhName || `dish_${dishSeq}`;
+          const dishCardKey = `s${secIdx}_i${itemIdx}`;
           const lookupKey = `d_${dishSeq++}`;
           const qty = cartKey ? getCartQty(cartKey, dishId) : 0;
+          const hiTag = tags.find((t) => highlightWords.some((w) => String(t).includes(w)));
+          const hasDetail = !!(item.desc || tags.length || (item.enName && item.enName !== item.zhName));
+          const isExpanded = expandAll || !!expandedDishes[dishCardKey];
+
           if (cartKey) {
             activeMenuItemLookup[lookupKey] = {
               id: dishId,
@@ -4146,42 +4175,61 @@ ${modeInstruction}${noteLine}
             };
           }
           return `
-            <div class="menu-dish-card ${qty > 0 ? 'selected' : ''}">
-              <div class="menu-dish-top">
-                <div class="menu-dish-titles">
-                  <div class="menu-dish-zh">${esc(item.zhName || item.enName || '')}</div>
+            <div class="menu-dish-card compact ${qty > 0 ? 'selected' : ''} ${isExpanded ? 'expanded' : ''}" data-dish-card="${dishCardKey}">
+              <div class="menu-dish-row">
+                <div class="menu-dish-row-left">
+                  <div class="menu-dish-zh-line">
+                    <span class="menu-dish-zh">${esc(item.zhName || item.enName || '')}</span>
+                    ${hiTag ? `<span class="menu-dish-mini-badge">${esc(hiTag)}</span>` : ''}
+                  </div>
                   ${item.enName && item.enName !== item.zhName ? `<div class="menu-dish-en">${esc(item.enName)}</div>` : ''}
                 </div>
-                ${hasPrice ? `
-                  <div class="menu-dish-price">
-                    ${item.priceNzd ? `<span class="nzd">${esc(item.priceNzd)}</span>` : ''}
-                    ${twdStr ? `<span class="twd">${esc(twdStr)}</span>` : ''}
-                  </div>
-                ` : ''}
-              </div>
-              ${tags.length ? `
-                <div class="menu-dish-tags">
-                  ${tags.map((t) => {
-                    const isHi = highlightWords.some((w) => String(t).includes(w));
-                    return `<span class="menu-dish-tag ${isHi ? 'highlight' : ''}">${esc(t)}</span>`;
-                  }).join('')}
-                </div>
-              ` : ''}
-              ${item.desc ? `<div class="menu-dish-desc">${esc(item.desc)}</div>` : ''}
-              ${cartKey ? `
-                <div class="menu-order-row">
-                  <span style="font-size:11.5px; color:${qty > 0 ? 'var(--accent)' : 'var(--text-muted)'}; font-weight:${qty > 0 ? '700' : '500'};">
-                    ${qty > 0 ? '✓ 已加入英文點餐單' : '點右側加入點餐單'}
-                  </span>
-                  ${qty > 0 ? `
-                    <div class="order-stepper">
+                <div class="menu-dish-row-right">
+                  ${hasPrice ? `
+                    <div class="menu-dish-price">
+                      ${item.priceNzd ? `<span class="nzd">${esc(item.priceNzd)}</span>` : ''}
+                      ${twdStr ? `<span class="twd">${esc(twdStr)}</span>` : ''}
+                    </div>
+                  ` : ''}
+                  ${cartKey ? (qty > 0 ? `
+                    <div class="order-stepper mini">
                       <button type="button" class="order-step-btn" data-cart-dec="${lookupKey}" aria-label="減少份數">−</button>
                       <span class="order-step-qty">${qty}</span>
                       <button type="button" class="order-step-btn" data-cart-inc="${lookupKey}" aria-label="增加份數">＋</button>
                     </div>
                   ` : `
-                    <button type="button" class="order-add-btn" data-cart-add="${lookupKey}">＋ 點餐</button>
-                  `}
+                    <button type="button" class="order-mini-add" data-cart-add="${lookupKey}" aria-label="加入點餐單">＋</button>
+                  `) : ''}
+                  ${hasDetail ? `<span class="menu-dish-chev" aria-hidden="true">▾</span>` : ''}
+                </div>
+              </div>
+              ${hasDetail ? `
+                <div class="menu-dish-detail">
+                  ${tags.length ? `
+                    <div class="menu-dish-tags">
+                      ${tags.map((t) => {
+                        const isHi = highlightWords.some((w) => String(t).includes(w));
+                        return `<span class="menu-dish-tag ${isHi ? 'highlight' : ''}">${esc(t)}</span>`;
+                      }).join('')}
+                    </div>
+                  ` : ''}
+                  ${item.desc ? `<div class="menu-dish-desc">${esc(item.desc)}</div>` : ''}
+                  ${cartKey ? `
+                    <div class="menu-order-row" style="margin-top:8px; padding-top:6px;">
+                      <span style="font-size:11.5px; color:${qty > 0 ? 'var(--accent)' : 'var(--text-muted)'}; font-weight:${qty > 0 ? '700' : '500'};">
+                        ${qty > 0 ? `✓ 已加入英文點餐單（${qty} 份）` : '點右側加入英文點餐單'}
+                      </span>
+                      ${qty > 0 ? `
+                        <div class="order-stepper">
+                          <button type="button" class="order-step-btn" data-cart-dec="${lookupKey}" aria-label="減少份數">−</button>
+                          <span class="order-step-qty">${qty}</span>
+                          <button type="button" class="order-step-btn" data-cart-inc="${lookupKey}" aria-label="增加份數">＋</button>
+                        </div>
+                      ` : `
+                        <button type="button" class="order-add-btn" data-cart-add="${lookupKey}">＋ 點餐</button>
+                      `}
+                    </div>
+                  ` : ''}
                 </div>
               ` : ''}
             </div>
@@ -4219,13 +4267,15 @@ ${modeInstruction}${noteLine}
       state.bookedMenuView = {
         key: restaurantKey,
         sectionFilter: 'all',
-        holiday15: isPublicHoliday
+        holiday15: isPublicHoliday,
+        expandAll: false,
+        expandedDishes: {}
       };
     }
 
     const view = state.bookedMenuView;
     const filterTabs = [
-      { id: 'all', label: '全部菜色' },
+      { id: 'all', label: '全部類別' },
       ...(Array.isArray(entry.combos) && entry.combos.length ? [{ id: 'combos', label: '👫 2人推薦' }] : []),
       ...(entry.sections || []).map((sec, idx) => ({
         id: `sec_${idx}`,
@@ -4250,7 +4300,7 @@ ${modeInstruction}${noteLine}
 
       <div style="display:flex; flex-direction:column; gap:10px;">
         <div class="alert-box alert-info" style="margin:0; font-size:12.5px;">
-          📌 <strong>參考菜單（可先勾選想吃的菜）：</strong>${esc(entry.sourceNote || '整理自官網與近期菜單，實際菜色與價格請以現場季節菜單為準。')}
+          📌 <strong>參考菜單（點菜色看詳情，點 ＋ 加入點餐）：</strong>${esc(entry.sourceNote || '整理自官網與近期菜單，實際菜色與價格請以現場季節菜單為準。')}
         </div>
 
         <div class="booked-menu-toolbar">
@@ -4269,12 +4319,21 @@ ${modeInstruction}${noteLine}
           `).join('')}
         </div>
 
+        <div class="menu-view-bar">
+          <span>💡 點任一菜色展開詳細介紹與標籤</span>
+          <button type="button" class="chip-btn" id="bmToggleExpandBtn" style="padding:3px 9px; font-size:11.5px;">
+            ${view.expandAll ? '📁 全部收合' : '📂 全部展開'}
+          </button>
+        </div>
+
         <div class="menu-result-box" style="margin-top:0;">
           ${renderMenuData(entry, {
             fxRate: state.fx.rate,
             holiday15: view.holiday15,
             sectionFilter: view.sectionFilter,
-            cartKey
+            cartKey,
+            expandAll: view.expandAll,
+            expandedDishes: view.expandedDishes
           })}
         </div>
 
@@ -4304,6 +4363,12 @@ ${modeInstruction}${noteLine}
       });
     });
 
+    document.getElementById('bmToggleExpandBtn')?.addEventListener('click', () => {
+      view.expandAll = !view.expandAll;
+      view.expandedDishes = {};
+      openBookedMenuModal(restaurantKey, false);
+    });
+
     document.getElementById('bookedMenuHolidayCb')?.addEventListener('change', (e) => {
       view.holiday15 = e.target.checked;
       openBookedMenuModal(restaurantKey, false);
@@ -4313,6 +4378,7 @@ ${modeInstruction}${noteLine}
       openMenuTranslatorModal();
     });
 
+    bindMenuExpandEvents(card, view.expandedDishes);
     bindMenuOrderEvents(
       card,
       cartKey,
@@ -4407,6 +4473,20 @@ ${modeInstruction}${noteLine}
       { id: 'wine', label: '🍷 酒單解說' }
     ];
     const hasKey = !!state.geminiKey;
+    const parsedResult = m.resultText ? parseMenuJson(m.resultText) : null;
+    const aiSections = parsedResult && Array.isArray(parsedResult.sections) ? parsedResult.sections : [];
+    const aiHasCombos = parsedResult && Array.isArray(parsedResult.combos) && parsedResult.combos.length > 0;
+    const aiFilterTabs = parsedResult ? [
+      { id: 'all', label: '全部類別' },
+      ...(aiHasCombos ? [{ id: 'combos', label: '👫 2人推薦' }] : []),
+      ...aiSections.map((sec, idx) => ({
+        id: `sec_${idx}`,
+        label: String(sec.title || `分類 ${idx + 1}`).split('(')[0].trim()
+      }))
+    ] : [];
+    if (m.sectionFilter !== 'all' && !aiFilterTabs.some((t) => t.id === m.sectionFilter)) {
+      m.sectionFilter = 'all';
+    }
 
     openModal(`
       <div class="card-header">
@@ -4494,11 +4574,35 @@ ${modeInstruction}${noteLine}
 
         ${m.resultText ? `
           <div class="menu-result-box">
-            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid var(--border);">
-              <strong style="color:var(--accent); font-size:13.5px;">✨ 翻譯結果（可勾選點餐）</strong>
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; padding-bottom:8px; border-bottom:1px solid var(--border);">
+              <strong style="color:var(--accent); font-size:13.5px;">✨ 翻譯結果（點菜看詳情 · ＋ 點餐）</strong>
               <button type="button" class="chip-btn" id="copyMenuResultBtn">📋 複製結果</button>
             </div>
-            ${renderMenuOutput(m.resultText, { fxRate: state.fx.rate, holiday15: m.holiday15, cartKey: aiCartKey })}
+            ${aiFilterTabs.length > 2 ? `
+              <div class="seg-scroll" id="aiMenuSecTabs" style="margin-bottom:6px; padding-bottom:4px;">
+                ${aiFilterTabs.map((t) => `
+                  <button type="button" class="seg-btn ${m.sectionFilter === t.id ? 'active' : ''}" data-ai-sec="${esc(t.id)}">
+                    ${esc(t.label)}
+                  </button>
+                `).join('')}
+              </div>
+            ` : ''}
+            ${aiSections.length ? `
+              <div class="menu-view-bar">
+                <span>💡 點任一菜色展開詳細介紹與標籤</span>
+                <button type="button" class="chip-btn" id="aiToggleExpandBtn" style="padding:3px 9px; font-size:11.5px;">
+                  ${m.expandAll ? '📁 全部收合' : '📂 全部展開'}
+                </button>
+              </div>
+            ` : ''}
+            ${renderMenuOutput(m.resultText, {
+              fxRate: state.fx.rate,
+              holiday15: m.holiday15,
+              sectionFilter: m.sectionFilter,
+              cartKey: aiCartKey,
+              expandAll: m.expandAll,
+              expandedDishes: m.expandedDishes
+            })}
           </div>
         ` : ''}
 
@@ -4537,6 +4641,22 @@ ${modeInstruction}${noteLine}
         m.mode = btn.dataset.menuMode;
         openMenuTranslatorModal(true);
       });
+    });
+
+    const aiSecTabsEl = document.getElementById('aiMenuSecTabs');
+    if (aiSecTabsEl) enableHorizontalDragAndWheel(aiSecTabsEl);
+    card.querySelectorAll('[data-ai-sec]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (aiSecTabsEl && aiSecTabsEl.dataset.wasDragged === '1') return;
+        m.sectionFilter = btn.dataset.aiSec;
+        openMenuTranslatorModal(true);
+      });
+    });
+
+    document.getElementById('aiToggleExpandBtn')?.addEventListener('click', () => {
+      m.expandAll = !m.expandAll;
+      m.expandedDishes = {};
+      openMenuTranslatorModal(true);
     });
 
     document.getElementById('menuHolidayCb')?.addEventListener('change', (e) => {
@@ -4607,6 +4727,9 @@ ${modeInstruction}${noteLine}
         const prompt = buildMenuJsonPrompt(m.mode, m.extraNote, state.fx.rate, m.holiday15);
         const text = await callGeminiMenuApi(state.geminiKey, state.geminiModel, prompt, m.photos, true);
         m.resultText = text;
+        m.sectionFilter = 'all';
+        m.expandAll = false;
+        m.expandedDishes = {};
         clearOrderCart(aiCartKey);
         const modeTitleMap = { translate: '菜單翻譯', recommend: '2人點餐推薦', wine: '酒單解說' };
         const label = m.extraNote.trim() ? `${modeTitleMap[m.mode]} · ${m.extraNote.trim().slice(0, 14)}` : modeTitleMap[m.mode];
@@ -4642,6 +4765,7 @@ ${modeInstruction}${noteLine}
       const curDay = state.trip?.days?.[state.activeDayIndex];
       const cityLabel = curDay ? String(curDay.city || '').replace(/（.*?）/g, '').trim() : '';
       const defaultRestName = cityLabel ? `${cityLabel}餐廳` : '紐西蘭餐廳';
+      bindMenuExpandEvents(card, m.expandedDishes);
       bindMenuOrderEvents(
         card,
         aiCartKey,
@@ -4661,6 +4785,9 @@ ${modeInstruction}${noteLine}
         if (item) {
           m.resultText = item.text;
           m.errorText = '';
+          m.sectionFilter = 'all';
+          m.expandAll = false;
+          m.expandedDishes = {};
           clearOrderCart(aiCartKey);
           openMenuTranslatorModal(false);
         }
