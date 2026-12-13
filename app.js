@@ -722,7 +722,7 @@
     showToast('已鎖定並清除本機自動登入');
   }
 
-  const APP_VERSION = 'v15';
+  const APP_VERSION = 'v16';
 
   function registerServiceWorker() {
     const badgeText = document.getElementById('offlineText');
@@ -1817,6 +1817,235 @@
     });
   }
 
+  /* ---------- Export Helpers (CSV & Formatted Text / Share) ---------- */
+  function toCsv(rows) {
+    return '\uFEFF' + rows
+      .map((r) => r.map((x) => `"${String(x == null ? '' : x).replace(/"/g, '""')}"`).join(','))
+      .join('\n');
+  }
+
+  async function shareTextNative(title, text, fallbackLabel = '清單文字') {
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title, text });
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    copyText(text, fallbackLabel);
+  }
+
+  function buildExpensesExportText() {
+    const rate = Number(state.fx.rate) || 17.9;
+    const totalNzd = state.expenses.reduce((sum, e) => sum + (Number(e.nzd) || 0), 0);
+    const totalTwd = totalNzd * rate;
+    const lines = [
+      `🧾 旅途記帳明細（共 ${state.expenses.length} 筆）`,
+      `匯率參考：1 NZD ≈ NT$ ${rate}`,
+      '──────────'
+    ];
+    state.expenses.forEach((e, idx) => {
+      const nzd = Number(e.nzd) || 0;
+      const twd = Math.round(nzd * rate);
+      lines.push(`${idx + 1}. ${e.date || ''}｜${e.desc || ''} — NZ$ ${nzd.toFixed(2)}（≈ NT$ ${twd.toLocaleString()}）`);
+    });
+    lines.push('──────────');
+    lines.push(`💰 總計：NZ$ ${totalNzd.toFixed(2)} ≈ NT$ ${Math.round(totalTwd).toLocaleString()}`);
+    lines.push(`👥 2 人均分：每人 ≈ NT$ ${Math.round(totalTwd / 2).toLocaleString()}`);
+    return lines.join('\n');
+  }
+
+  function buildExpensesCsv() {
+    const rate = Number(state.fx.rate) || 17.9;
+    const totalNzd = state.expenses.reduce((sum, e) => sum + (Number(e.nzd) || 0), 0);
+    const totalTwd = totalNzd * rate;
+    const rows = [['時間', '項目', '金額 (NZD)', '匯率', '約合台幣 (TWD)', '2人均分 (TWD)']];
+    state.expenses.forEach((e) => {
+      const nzd = Number(e.nzd) || 0;
+      const twd = Math.round(nzd * rate);
+      rows.push([e.date || '', e.desc || '', nzd.toFixed(2), rate, twd, Math.round(twd / 2)]);
+    });
+    rows.push([]);
+    rows.push(['總計', `共 ${state.expenses.length} 筆`, totalNzd.toFixed(2), rate, Math.round(totalTwd), Math.round(totalTwd / 2)]);
+    return toCsv(rows);
+  }
+
+  function collectSouvenirsForExport(scope = 'mine') {
+    const customItems = (state.customSouvenirs || []).map((item) => {
+      const regLabel = getSouvenirRegionLabel(item.regionId) || '其他地點';
+      return {
+        source: '自行新增',
+        bought: !!state.checks[item.id],
+        region: regLabel,
+        location: item.location || '',
+        name: item.name || '',
+        recipient: item.recipient || '',
+        note: item.note || '',
+        price: ''
+      };
+    });
+
+    const builtInRegions = (state.souvenirs && Array.isArray(state.souvenirs.regions)) ? state.souvenirs.regions : [];
+    const builtInItems = builtInRegions.flatMap((reg) =>
+      (reg.items || []).map((item) => ({
+        source: '推薦清單',
+        bought: !!state.checks[item.id],
+        region: reg.name || '',
+        location: item.where || '',
+        name: item.name || '',
+        recipient: '',
+        note: item.desc || '',
+        price: item.priceNzd || ''
+      }))
+    );
+
+    if (scope === 'custom') return customItems;
+    if (scope === 'bought') return [...customItems, ...builtInItems].filter((x) => x.bought);
+    if (scope === 'all') return [...customItems, ...builtInItems];
+    // default 'mine': all custom items + any bought built-in items
+    return [...customItems, ...builtInItems.filter((x) => x.bought)];
+  }
+
+  function buildSouvenirsExportText(scope = 'mine') {
+    const items = collectSouvenirsForExport(scope);
+    const scopeNames = {
+      mine: '我的伴手禮清單（自訂＋已買）',
+      custom: '自行新增伴手禮清單',
+      bought: '已買伴手禮清單',
+      all: '完整伴手禮清單'
+    };
+    const boughtNum = items.filter((x) => x.bought).length;
+    const lines = [
+      `🎁 ${scopeNames[scope] || '伴手禮清單'}（共 ${items.length} 項 · 已買 ${boughtNum} 項）`,
+      '──────────'
+    ];
+    if (!items.length) {
+      lines.push('（目前這個範圍沒有項目）');
+      return lines.join('\n');
+    }
+
+    // Group by recipient when any item has a recipient, otherwise flat list
+    const withRec = items.filter((x) => x.recipient);
+    const withoutRec = items.filter((x) => !x.recipient);
+
+    const fmtItem = (x) => {
+      const box = x.bought ? '✅' : '⬜';
+      const locParts = [x.region, x.location].filter(Boolean);
+      const loc = locParts.length ? `（${locParts.join(' · ')}）` : '';
+      const extra = [];
+      if (x.price) extra.push(x.price);
+      if (x.note) extra.push(x.note);
+      const tail = extra.length ? `\n   └ ${extra.join('｜')}` : '';
+      return `${box} ${x.name}${loc}${tail}`;
+    };
+
+    if (withRec.length) {
+      const grouped = new Map();
+      withRec.forEach((x) => {
+        const key = x.recipient.trim();
+        if (!grouped.has(key)) grouped.set(key, []);
+        grouped.get(key).push(x);
+      });
+      grouped.forEach((list, rec) => {
+        lines.push(`👤 給：${rec}`);
+        list.forEach((x) => lines.push(fmtItem(x)));
+        lines.push('');
+      });
+    }
+
+    if (withoutRec.length) {
+      if (withRec.length) lines.push('📌 自用 / 未填對象');
+      withoutRec.forEach((x) => lines.push(fmtItem(x)));
+    }
+
+    return lines.join('\n').trim();
+  }
+
+  function buildSouvenirsCsv(scope = 'mine') {
+    const items = collectSouvenirsForExport(scope);
+    const rows = [['來源', '購買狀態', '城鎮分類', '地點 / 店名', '品項', '給誰', '參考價', 'Note']];
+    items.forEach((x) => {
+      rows.push([
+        x.source,
+        x.bought ? '已買' : '未買',
+        x.region,
+        x.location,
+        x.name,
+        x.recipient,
+        x.price,
+        x.note
+      ]);
+    });
+    return toCsv(rows);
+  }
+
+  function openExportSouvenirsModal(initialScope = 'mine') {
+    let scope = initialScope;
+    const renderBody = () => {
+      const items = collectSouvenirsForExport(scope);
+      const boughtNum = items.filter((x) => x.bought).length;
+      const previewText = buildSouvenirsExportText(scope);
+      const canShare = typeof navigator.share === 'function';
+
+      openModal(`
+        <div class="card-header" style="margin-bottom:8px;">
+          <div>
+            <span class="badge badge-accent">🎁 伴手禮資料輸出</span>
+            <h3 class="card-title" style="margin-top:6px;">📤 匯出／複製伴手禮清單</h3>
+            <p class="card-subtitle">支援 Excel / Google 試算表（CSV）與 LINE 純文字格式</p>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="closeExportSouvBtn">關閉</button>
+        </div>
+
+        <div class="section-label" style="margin-top:4px;">選擇輸出範圍</div>
+        <div class="seg-scroll" style="margin-bottom:8px;">
+          <button type="button" class="seg-btn ${scope === 'mine' ? 'active' : ''}" data-exp-scope="mine">我的清單（自訂＋已買）</button>
+          <button type="button" class="seg-btn ${scope === 'custom' ? 'active' : ''}" data-exp-scope="custom">僅自行新增</button>
+          <button type="button" class="seg-btn ${scope === 'bought' ? 'active' : ''}" data-exp-scope="bought">只看已買 ✅</button>
+          <button type="button" class="seg-btn ${scope === 'all' ? 'active' : ''}" data-exp-scope="all">全部推薦＋自訂</button>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; margin:4px 0 6px; font-size:12.5px; color:var(--text-muted);">
+          <span>共 <strong>${items.length}</strong> 項（已買 ${boughtNum} · 未買 ${items.length - boughtNum}）</span>
+          <span>會自動依「👤 給誰」分組</span>
+        </div>
+
+        <textarea class="code-output" readonly style="min-height:170px; font-size:13px; line-height:1.55;">${esc(previewText)}</textarea>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px;">
+          <button type="button" class="btn btn-primary btn-sm" id="copySouvTextBtn" ${items.length ? '' : 'disabled'}>📋 複製純文字</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="downloadSouvCsvBtn" ${items.length ? '' : 'disabled'}>📊 匯出 CSV</button>
+        </div>
+        ${canShare ? `
+          <button type="button" class="btn btn-secondary btn-sm" id="shareSouvTextBtn" style="width:100%; margin-top:8px;" ${items.length ? '' : 'disabled'}>
+            📤 直接分享到 LINE / 備忘錄
+          </button>
+        ` : ''}
+      `);
+
+      document.getElementById('closeExportSouvBtn')?.addEventListener('click', closeModal);
+      document.querySelectorAll('[data-exp-scope]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          scope = btn.dataset.expScope;
+          renderBody();
+        });
+      });
+      document.getElementById('copySouvTextBtn')?.addEventListener('click', () => {
+        copyText(previewText, '伴手禮清單');
+      });
+      document.getElementById('downloadSouvCsvBtn')?.addEventListener('click', () => {
+        const stamp = getTodayISO().replace(/-/g, '');
+        downloadFile(`nz2026-souvenirs-${stamp}.csv`, buildSouvenirsCsv(scope), 'text/csv;charset=utf-8');
+        showToast('✅ 已匯出伴手禮 CSV（Excel / 試算表可直接開啟）');
+      });
+      document.getElementById('shareSouvTextBtn')?.addEventListener('click', () => {
+        shareTextNative('伴手禮清單', previewText, '伴手禮清單');
+      });
+    };
+    renderBody();
+  }
+
   function openSouvenirRegionModal(regionId) {
     const data = state.souvenirs;
     if (!data || !Array.isArray(data.regions)) {
@@ -1990,9 +2219,12 @@
           ` : ''}
         </div>
 
-        <div style="display:flex; justify-content:space-between; align-items:center; margin:0 2px 10px; font-size:12.5px; color:var(--text-muted);">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin:0 2px 10px; font-size:12.5px; color:var(--text-muted);">
           <span>勾選即可記錄「已買」，匯率 1 NZD ≈ NT$${esc(state.fx.rate)}</span>
-          <span class="badge badge-ok">已買 ${boughtCount} / ${totalCount}</span>
+          <div style="display:flex; align-items:center; gap:6px;">
+            <span class="badge badge-ok">已買 ${boughtCount} / ${totalCount}</span>
+            <button type="button" class="chip-btn" id="openExportSouvBtn" style="padding:4px 10px; font-size:12px;">📤 匯出清單</button>
+          </div>
         </div>
 
         ${(state.souvenirFilter === 'all' || isCustomOnly || isOtherOnly) ? (() => {
@@ -2027,6 +2259,11 @@
 
       document.getElementById('openAddCustomSouvBtn')?.addEventListener('click', () => {
         openCustomSouvenirModal(null, null);
+      });
+
+      document.getElementById('openExportSouvBtn')?.addEventListener('click', () => {
+        const defaultScope = state.souvenirFilter === 'custom' ? 'custom' : 'mine';
+        openExportSouvenirsModal(defaultScope);
       });
 
       root.querySelectorAll('[data-cl-id]').forEach((btn) => {
@@ -2456,13 +2693,19 @@
 
       <!-- Simple Expense Tracker -->
       <article class="card">
-        <div class="card-header">
+        <div class="card-header" style="margin-bottom:8px;">
           <div>
             <h3 class="card-title">🧾 旅途簡易記帳（本機離線）</h3>
             <p class="card-subtitle">累計 NZ$ ${totalNzd.toFixed(1)} ≈ NT$ ${Math.round(totalTwd).toLocaleString()}（每人約 NT$ ${Math.round(totalTwd / 2).toLocaleString()}）</p>
           </div>
-          ${state.expenses.length ? `<button type="button" class="btn btn-secondary btn-sm" id="exportCsvBtn">匯出 CSV</button>` : ''}
         </div>
+        ${state.expenses.length ? `
+          <div class="action-chips" style="margin-top:0; margin-bottom:10px;">
+            <button type="button" class="chip-btn" id="copyExpTextBtn">📋 複製明細（貼 LINE）</button>
+            <button type="button" class="chip-btn" id="exportCsvBtn">📊 匯出 CSV</button>
+            ${typeof navigator.share === 'function' ? `<button type="button" class="chip-btn" id="shareExpTextBtn">📤 分享</button>` : ''}
+          </div>
+        ` : ''}
         <form id="expenseForm" style="display:grid; grid-template-columns: 1fr 1.2fr auto; gap:8px; margin-bottom:10px;">
           <input type="number" step="any" id="expNzd" class="input-field" style="min-height:40px; font-size:14px;" placeholder="NZD 金額" required />
           <input type="text" id="expDesc" class="input-field" style="min-height:40px; font-size:14px;" placeholder="項目（如加油/烤雞）" required />
@@ -2708,10 +2951,17 @@
     });
 
     document.getElementById('exportCsvBtn')?.addEventListener('click', () => {
-      const rows = [['時間', '項目', 'NZD', '約合TWD']];
-      state.expenses.forEach((e) => rows.push([e.date, e.desc, e.nzd, Math.round(e.nzd * state.fx.rate)]));
-      const csv = '\uFEFF' + rows.map((r) => r.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(',')).join('\n');
-      downloadFile('nz2026-expenses.csv', csv, 'text/csv;charset=utf-8');
+      const stamp = getTodayISO().replace(/-/g, '');
+      downloadFile(`nz2026-expenses-${stamp}.csv`, buildExpensesCsv(), 'text/csv;charset=utf-8');
+      showToast('✅ 已匯出記帳明細 CSV（含總計與均分）');
+    });
+
+    document.getElementById('copyExpTextBtn')?.addEventListener('click', () => {
+      copyText(buildExpensesExportText(), '記帳明細');
+    });
+
+    document.getElementById('shareExpTextBtn')?.addEventListener('click', () => {
+      shareTextNative('旅途記帳明細', buildExpensesExportText(), '記帳明細');
     });
 
     root.querySelectorAll('[data-memo]').forEach((el) => {
