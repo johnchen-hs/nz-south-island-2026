@@ -722,7 +722,7 @@
     showToast('已鎖定並清除本機自動登入');
   }
 
-  const APP_VERSION = 'v17';
+  const APP_VERSION = 'v18';
 
   function registerServiceWorker() {
     const badgeText = document.getElementById('offlineText');
@@ -2130,6 +2130,24 @@
     id: 'packing',
     title: '🧳 個人行李打包清單',
     subtitle: '整合行前裝備、隨身小物與紐西蘭自駕避雷提醒，可逐項勾選並自行新增',
+    luggageGuide: [
+      {
+        tag: '🧳 託運主力：2 個 29 吋大箱（SUV 自駕黃金配置）',
+        text: '放進中型 SUV 後車廂約佔 7–8 成，剛好留空間放超市採買與隨身包，且蓋得上後車廂遮物簾（停車防盜關鍵，避免行李露在後座）。跨城換宿或樓梯房型每人一顆最剛好。去程建議只裝 6–7 分滿（衣物帶 5–6 天份輪洗），健行鞋直接穿腳上搭機最省空間；出發前量一下長＋寬＋高總和是否 ≤ 158 cm。'
+      },
+      {
+        tag: '🛍️ 回程防買爆密技：箱內塞 1 個折疊軟質大旅行袋',
+        text: '摺疊收在箱內幾乎不佔位；回程伴手禮買多時，把衣服、外套等不怕摔物品裝軟袋多託運 1 件，蜂蜜／酒類／玻璃罐與保健品全部用衣服包妥放 29 吋硬殼箱最安全。'
+      },
+      {
+        tag: '🎒 隨身主力：每人 1 個 18–25L 輕量後背包（勝過硬殼登機箱）',
+        text: '軟包好塞後車廂縫隙不搶後座，且搭機＋健行／搭船（步道、冰川船、峽灣遊船、看企鵝）一包兩用，方便裝水壺、防風外套、防曬、防沙蠅液、望遠鏡／相機與行動電源（選防潑水材質更佳）。'
+      },
+      {
+        tag: '👜 搭配小包＆絕對要手提隨身清單（勿丟託運）',
+        text: '每人配 1 個隨身小斜背包／腰包（逛街吃飯超輕便，搭機可塞進後背包）。務必隨身手提：護照、台灣＋國際駕照正本、主駕駛實體信用卡、行動電源／相機鋰電池、鋰電池款電動牙刷本體、≤100ml 透明液體袋、原包裝常備藥、薄外套＋一套備用貼身衣物。'
+      }
+    ],
     groups: [
       {
         name: '✈️ 出發前最後校對',
@@ -2137,12 +2155,13 @@
           { id: 'pk_pre_1', text: '辦理並確認旅平險／海外醫療險（備份保單與急難聯絡電話）' },
           { id: 'pk_pre_2', text: '確認當地網路方案（eSIM QR Code 截圖與開通方式）' },
           { id: 'pk_pre_3', text: '確認飛機選位（含偏好窗邊位確認）' },
-          { id: 'pk_pre_4', text: '透明夾鏈袋（登機隨身用，裝機場藥妝液體／乳液）' }
+          { id: 'pk_pre_4', text: '透明夾鏈袋（登機隨身用，裝機場藥妝液體／乳液 ≤ 100ml）' }
         ]
       },
       {
         name: '🎒 隨身包與 3C 自駕配備',
         items: [
+          { id: 'pk_bag_0', text: '隨身包組：18–25L 輕量後背包 ×2 ＋ 隨身小斜背包 ×2（護照、雙駕照、實體卡、行動電源一律手提）' },
           { id: 'pk_bag_1', text: '隨身小物：牙線、衛生紙、護唇膏、護手霜（南島氣候極乾必備）' },
           { id: 'pk_bag_2', text: '隨身防護：獨立包裝口罩、耳塞' },
           { id: 'pk_bag_3', text: '隨身藥品：暈車藥、酵素（⚠️ 原包裝過海關，入境後再分裝）' },
@@ -2159,8 +2178,9 @@
           { id: 'pk_clo_2', text: '短袖上衣（不管什麼天氣都要帶，南島白天大太陽穿剛好）' },
           { id: 'pk_clo_3', text: '防曬防護：墨鏡、高係數防曬乳、帽子、薄外套（一定要帶）' },
           { id: 'pk_clo_4', text: '防風保暖外套（看企鵝海風、冰川船、峽灣甲板與夜晚低溫必備）' },
-          { id: 'pk_clo_5', text: '長途飛行＆住宿放鬆組：拖鞋、充氣頸枕' },
-          { id: 'pk_clo_6', text: '打包收納：塑膠袋（裝髒衣服）、小真空壓縮袋' }
+          { id: 'pk_clo_5', text: '長途飛行＆住宿放鬆組：拖鞋、充氣頸枕（另備一套貼身換洗衣放隨身包）' },
+          { id: 'pk_clo_6', text: '打包收納：塑膠袋（裝髒衣服）、小真空壓縮袋' },
+          { id: 'pk_clo_7', text: '行李箱配置：2×29 吋箱（去程裝 6–7 分滿、量三邊 ≤ 158cm）＋ 折疊備用大軟袋 1 個' }
         ]
       },
       {
@@ -2406,6 +2426,26 @@
 
     root.innerHTML = `
       ${subtabBarHtml}
+
+      ${Array.isArray(list.luggageGuide) && list.luggageGuide.length ? `
+        <details class="card" style="cursor:pointer;">
+          <summary style="font-weight:700; font-size:14.5px; list-style:none; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <div>
+              <div>🧳 行李箱＋隨身行李黃金配置建議</div>
+              <div style="font-size:12px; font-weight:500; color:var(--text-muted); margin-top:2px;">2×29 吋（裝 6–7 分滿）＋ 折疊備用袋 ＋ 2 後背包 ＋ 2 小斜背</div>
+            </div>
+            <span style="font-size:12px; color:var(--accent); flex-shrink:0;">展開 ▾</span>
+          </summary>
+          <div style="margin-top:10px; display:flex; flex-direction:column; gap:8px;">
+            ${list.luggageGuide.map((g) => `
+              <div style="padding:10px 12px; border-radius:11px; background:var(--surface-subtle); font-size:13px; line-height:1.55;">
+                <div style="font-weight:700; color:var(--accent); margin-bottom:3px;">${esc(g.tag)}</div>
+                <div style="color:var(--text-secondary);">${esc(g.text)}</div>
+              </div>
+            `).join('')}
+          </div>
+        </details>
+      ` : ''}
 
       <article class="card">
         <div class="card-header">
