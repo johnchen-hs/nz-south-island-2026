@@ -722,7 +722,7 @@
     showToast('已鎖定並清除本機自動登入');
   }
 
-  const APP_VERSION = 'v16';
+  const APP_VERSION = 'v17';
 
   function registerServiceWorker() {
     const badgeText = document.getElementById('offlineText');
@@ -2126,15 +2126,96 @@
     });
   }
 
+  const BUILT_IN_PACKING_CHECKLIST = {
+    id: 'packing',
+    title: '🧳 個人行李打包清單',
+    subtitle: '整合行前裝備、隨身小物與紐西蘭自駕避雷提醒，可逐項勾選並自行新增',
+    groups: [
+      {
+        name: '✈️ 出發前最後校對',
+        items: [
+          { id: 'pk_pre_1', text: '辦理並確認旅平險／海外醫療險（備份保單與急難聯絡電話）' },
+          { id: 'pk_pre_2', text: '確認當地網路方案（eSIM QR Code 截圖與開通方式）' },
+          { id: 'pk_pre_3', text: '確認飛機選位（含偏好窗邊位確認）' },
+          { id: 'pk_pre_4', text: '透明夾鏈袋（登機隨身用，裝機場藥妝液體／乳液）' }
+        ]
+      },
+      {
+        name: '🎒 隨身包與 3C 自駕配備',
+        items: [
+          { id: 'pk_bag_1', text: '隨身小物：牙線、衛生紙、護唇膏、護手霜（南島氣候極乾必備）' },
+          { id: 'pk_bag_2', text: '隨身防護：獨立包裝口罩、耳塞' },
+          { id: 'pk_bag_3', text: '隨身藥品：暈車藥、酵素（⚠️ 原包裝過海關，入境後再分裝）' },
+          { id: 'pk_bag_4', text: '手機配件：手機掛繩（搭船／拍照防手滑）' },
+          { id: 'pk_bag_5', text: '定位追蹤：AirTag（放托運行李與隨身包）' },
+          { id: 'pk_bag_6', text: '自駕必備：手機車架（導航用）＋ 車用充電線' },
+          { id: 'pk_bag_7', text: '3C 週邊：八字型轉接頭（Type I，230V）、訊號盒、遙控器（確認支援 100–240V）' }
+        ]
+      },
+      {
+        name: '👕 衣物、穿戴與收納',
+        items: [
+          { id: 'pk_clo_1', text: '水壺／保溫瓶（無論如何必帶，紐西蘭自來水可生飲、搭船可裝熱水）' },
+          { id: 'pk_clo_2', text: '短袖上衣（不管什麼天氣都要帶，南島白天大太陽穿剛好）' },
+          { id: 'pk_clo_3', text: '防曬防護：墨鏡、高係數防曬乳、帽子、薄外套（一定要帶）' },
+          { id: 'pk_clo_4', text: '防風保暖外套（看企鵝海風、冰川船、峽灣甲板與夜晚低溫必備）' },
+          { id: 'pk_clo_5', text: '長途飛行＆住宿放鬆組：拖鞋、充氣頸枕' },
+          { id: 'pk_clo_6', text: '打包收納：塑膠袋（裝髒衣服）、小真空壓縮袋' }
+        ]
+      },
+      {
+        name: '🧼 個人衛生與洗漱',
+        items: [
+          { id: 'pk_hyg_1', text: '潔牙用品：電動牙刷（確認支援 100–240V）、牙膏、獨立包裝牙線' },
+          { id: 'pk_hyg_2', text: '旅行毛巾、衣架（Airbnb 洗衣晾衣用）' },
+          { id: 'pk_hyg_3', text: '防蚊／防沙蠅液（峽灣必備，建議含 DEET 或 Picaridin）' },
+          { id: 'pk_hyg_4', text: '消毒液、除臭噴霧、小香水、面膜' }
+        ]
+      },
+      {
+        name: '💄 美妝與保養',
+        items: [
+          { id: 'pk_bty_1', text: '彩妝：粉底液與日常彩妝用品' },
+          { id: 'pk_bty_2', text: '保養：個人保養品（南島乾燥加強保濕）' },
+          { id: 'pk_bty_3', text: '隱形眼鏡、保養液、眼藥水' }
+        ]
+      },
+      {
+        name: '💊 藥品與健康舒緩',
+        items: [
+          { id: 'pk_med_1', text: '健行舒緩：痠痛貼布、按腳器（確認支援 100–240V）' },
+          { id: 'pk_med_2', text: '常備藥品（⚠️ 先保留完整原廠包裝過紐西蘭海關，入境後再分裝一天份）' },
+          { id: 'pk_med_3', text: '酵素（應對麩質與奶類，保留原包裝申報最安心）' }
+        ]
+      },
+      {
+        name: '📝 雜物與車上小物',
+        items: [
+          { id: 'pk_misc_1', text: '文具：紙膠帶跟紙（打包標記／隨手備忘）' },
+          { id: 'pk_misc_2', text: '隨身小垃圾袋（自駕車上＆步道隨手打包垃圾）' }
+        ]
+      }
+    ]
+  };
+
   function renderChecklist(root) {
     const trip = state.trip;
     const isSouvenirsTab = state.checklistSubtab === 'souvenirs';
+    const isPackingTab = state.checklistSubtab === 'packing';
 
     const clShortMap = { pretrip: '行前＆檢疫', xmas: '超市大採買', carreturn: '還車檢查' };
     const subtabBarHtml = `
       <div class="seg-scroll">
-        ${trip.checklists.map((c) => `
-          <button type="button" class="seg-btn ${!isSouvenirsTab && state.checklistSubtab === c.id ? 'active' : ''}" data-cl-id="${esc(c.id)}">
+        ${trip.checklists.slice(0, 1).map((c) => `
+          <button type="button" class="seg-btn ${!isSouvenirsTab && !isPackingTab && state.checklistSubtab === c.id ? 'active' : ''}" data-cl-id="${esc(c.id)}">
+            ${esc(clShortMap[c.id] || c.title.split('（')[0])}
+          </button>
+        `).join('')}
+        <button type="button" class="seg-btn ${isPackingTab ? 'active' : ''}" data-cl-id="packing">
+          🧳 行李打包
+        </button>
+        ${trip.checklists.slice(1).map((c) => `
+          <button type="button" class="seg-btn ${!isSouvenirsTab && !isPackingTab && state.checklistSubtab === c.id ? 'active' : ''}" data-cl-id="${esc(c.id)}">
             ${esc(clShortMap[c.id] || c.title.split('（')[0])}
           </button>
         `).join('')}
@@ -2311,13 +2392,16 @@
       return;
     }
 
-    const list = trip.checklists.find((c) => c.id === state.checklistSubtab) || trip.checklists[0];
+    const list = isPackingTab
+      ? BUILT_IN_PACKING_CHECKLIST
+      : (trip.checklists.find((c) => c.id === state.checklistSubtab) || trip.checklists[0]);
     const customs = state.customItems[list.id] || [];
     const allBuiltIn = list.groups.flatMap((g) => g.items);
     const totalCount = allBuiltIn.length + customs.length;
     const doneCount =
       allBuiltIn.filter((i) => state.checks[i.id]).length +
       customs.filter((i) => state.checks[i.id]).length;
+    const remainCount = totalCount - doneCount;
     const pct = totalCount ? Math.round((doneCount / totalCount) * 100) : 0;
 
     root.innerHTML = `
@@ -2334,6 +2418,13 @@
         <div class="progress-bar-wrap">
           <div class="progress-bar-fill" style="width:${pct}%"></div>
         </div>
+        ${remainCount > 0 ? `
+          <div class="action-chips" style="margin-top:8px; margin-bottom:2px;">
+            <button type="button" class="chip-btn" id="copyUncheckedClBtn">📋 複製未完成項目（剩 ${remainCount} 項）</button>
+          </div>
+        ` : `
+          <div class="alert-box alert-info" style="margin:8px 0 2px; border-left-color:var(--ok);">🎉 這份清單已經全部打勾完成！</div>
+        `}
 
         ${list.groups.map((g) => `
           <div class="section-label">${esc(g.name)}</div>
@@ -2374,6 +2465,23 @@
     `;
 
     root.querySelectorAll('.seg-scroll').forEach((el) => enableHorizontalDragAndWheel(el));
+
+    document.getElementById('copyUncheckedClBtn')?.addEventListener('click', () => {
+      const lines = [`${list.title} — 待完成項目（剩 ${remainCount} / ${totalCount}）`, '──────────'];
+      list.groups.forEach((g) => {
+        const pending = g.items.filter((i) => !state.checks[i.id]);
+        if (!pending.length) return;
+        lines.push(g.name);
+        pending.forEach((i) => lines.push(`⬜ ${i.text}`));
+        lines.push('');
+      });
+      const pendingCustom = customs.filter((i) => !state.checks[i.id]);
+      if (pendingCustom.length) {
+        lines.push('自訂新增項目');
+        pendingCustom.forEach((i) => lines.push(`⬜ ${i.text}`));
+      }
+      copyText(lines.join('\n').trim(), '未完成清單');
+    });
 
     root.querySelectorAll('[data-cl-id]').forEach((btn) => {
       btn.addEventListener('click', () => {
