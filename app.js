@@ -733,6 +733,12 @@
       } else if (day.day === 11) {
         day.driveTime = '約 3.3 小時';
       } else if (day.day === 14) {
+        if (Array.isArray(day.alerts) && day.alerts[0] && String(day.alerts[0].text || '').includes('09:00–16:00')) {
+          day.alerts[0] = {
+            type: 'info',
+            text: '✅ 元旦晚到入住＆停車已確認：櫃檯僅開 09:00–16:00（飯店已註記 18:00–19:00 晚到），抵達後依大門外指示牌按「對講機 (Intercom)」聯繫客服中心協助入住；館內車位已滿，改停門口 Manchester St 路邊（18:00–09:00 免費）、大門前 Southwark St 限時免費車位或鄰近 Wilson Parking。'
+          };
+        }
         ensureAlert(
           day,
           '全程最長駕駛日',
@@ -741,6 +747,25 @@
         );
       }
     });
+
+    if (Array.isArray(tripData.stays) && tripData.stays.length) {
+      const lastStay = tripData.stays[tripData.stays.length - 1];
+      if (lastStay && String(lastStay.checkin || '').includes('16:00')) {
+        lastStay.room = String(lastStay.room || '').replace('已申請 2 張單人床', '飯店已確認 2 張單人床');
+        lastStay.checkin = '14:00 後（元旦 16:00 後晚到：大門外按對講機 Intercom 聯繫客服入住，飯店已註記）';
+        lastStay.note = '✅ 飯店已確認兩張單人床並註記 18:00–19:00 晚到：超過 16:00 抵達請依大門外指示牌按「對講機（Intercom）」聯繫客服中心（Call Centre）協助入住；館內車位已滿，改停門口 Manchester St 路邊（18:00–09:00 免費）、大門前 Southwark St 限時免費車位或鄰近 Wilson Parking。';
+      }
+    }
+
+    if (tripData.carRental && Array.isArray(tripData.carRental.parkingTips)) {
+      tripData.carRental.parkingTips = tripData.carRental.parkingTips.map((t) =>
+        String(t).replace(
+          '館內車位 NZD $25/晚（建議提前預約），或停門口路邊 18:00–09:00 免費。',
+          '館內車位已滿，改停門口 Manchester St 路邊（18:00–09:00 免費）、大門前 Southwark St 限時免費車位或附近 Wilson Parking。'
+        )
+      );
+    }
+
     return tripData;
   }
 
@@ -772,7 +797,7 @@
     showToast('已鎖定並清除本機自動登入');
   }
 
-  const APP_VERSION = 'v23';
+  const APP_VERSION = 'v24';
 
   function registerServiceWorker() {
     const badgeText = document.getElementById('offlineText');
@@ -2483,10 +2508,11 @@
     ];
 
     if (byId.p8 || byId.p9) {
-      const mergedNote = [byId.p8 && byId.p8.text, byId.p9 && byId.p9.text].filter(Boolean).join('；');
+      const p8Text = byId.p8 ? '✅ 元旦晚到入住（大門外按對講機 Intercom）與兩張單人床已確認（館內車位滿，改停路邊／Southwark St／Wilson Parking）' : '';
+      const mergedNote = [p8Text, byId.p9 && byId.p9.text].filter(Boolean).join('；');
       preConfirmItems.push({ id: 'p8', text: mergedNote });
     }
-    preConfirmItems.push({ id: 'pk_fx', text: '桃園機場通關前領取預約外幣現鈔（帶本人護照／身分證，先領再過安檢！）' });
+    preConfirmItems.push({ id: 'pk_fx', text: '桃園機場通關前領取預約外幣現鈔（帶本人護照／身分證；兩人分開放，Clay Cliffs 誠實箱／水果攤／咖啡肉派等小額優先付現，大額刷卡，後段基督城伴手禮花完避免帶回）' });
     preConfirmItems.push({ id: 'pk_map', text: '下載南島離線地圖（Google Maps / Maps.me）' });
 
     return {

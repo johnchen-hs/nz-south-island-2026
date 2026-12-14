@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nz-south-island-2026-v23';
+const CACHE_NAME = 'nz-south-island-2026-v24';
 const SHELL_ASSETS = [
   './',
   './index.html',
