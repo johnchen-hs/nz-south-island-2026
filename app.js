@@ -772,7 +772,7 @@
     showToast('已鎖定並清除本機自動登入');
   }
 
-  const APP_VERSION = 'v22';
+  const APP_VERSION = 'v23';
 
   function registerServiceWorker() {
     const badgeText = document.getElementById('offlineText');
@@ -1239,18 +1239,37 @@
     const tr = getEffectiveAirportTransfer();
     if (!tr) return base;
     const cleanPhone = String(tr.phone || '').replace(/[^+\d]/g, '');
-    if (day.day === 1 && tr.outbound && (tr.outbound.code || tr.outbound.dateTime)) {
-      const hasAlready = base.some((b) => String(b.title || '').includes('機場接送') || (tr.outbound.code && b.code === tr.outbound.code));
-      if (!hasAlready) {
-        const detailParts = [tr.provider, tr.vehicle, tr.outbound.route].filter(Boolean);
-        base.unshift({
-          time: tr.outbound.shortTime || '送機',
-          title: '🚐 去程機場接送出發',
-          detail: detailParts.join(' · ') || '預約專車前往機場',
-          code: tr.outbound.code || '',
-          phone: cleanPhone || ''
-        });
+    if (day.day === 1) {
+      const prependItems = [];
+      if (tr.outbound && (tr.outbound.code || tr.outbound.dateTime)) {
+        const hasAlready = base.some((b) => String(b.title || '').includes('機場接送') || (tr.outbound.code && b.code === tr.outbound.code));
+        if (!hasAlready) {
+          const detailParts = [tr.provider, tr.vehicle, tr.outbound.route].filter(Boolean);
+          prependItems.push({
+            time: tr.outbound.shortTime || '送機',
+            title: '🚐 去程機場接送出發',
+            detail: detailParts.join(' · ') || '預約專車前往機場',
+            code: tr.outbound.code || '',
+            phone: cleanPhone || ''
+          });
+        }
       }
+      const fx = tr.fxPickup;
+      if (fx && (fx.amount || fx.code || fx.location)) {
+        const hasFx = base.some((b) => String(b.title || '').includes('領取外幣') || (fx.code && b.code === fx.code));
+        if (!hasFx) {
+          const fxPhone = String(fx.phone || '').replace(/[^+\d]/g, '');
+          const fxDetails = [fx.location, fx.amount, '⚠️ 務必通關前本人帶護照／身分證領取'].filter(Boolean);
+          prependItems.push({
+            time: fx.time || '通關前',
+            title: '💵 機場領取預約外幣現鈔',
+            detail: fxDetails.join(' · '),
+            code: fx.code || '',
+            phone: fxPhone || ''
+          });
+        }
+      }
+      if (prependItems.length) base.unshift(...prependItems);
     }
     if (day.day === totalDays && tr.inbound && (tr.inbound.code || tr.inbound.dateTime)) {
       const hasAlready = base.some((b) => String(b.title || '').includes('機場接機') || (tr.inbound.code && b.code === tr.inbound.code));
@@ -1294,16 +1313,18 @@
       vehicle: '',
       outbound: { dateTime: '', shortTime: '', code: '', route: '' },
       inbound: { dateTime: '', shortTime: '', code: '', route: '' },
+      fxPickup: { time: '通關前', amount: '', location: '', code: '', phone: '' },
       note: ''
     };
     const ob = cur.outbound || {};
     const ib = cur.inbound || {};
+    const fx = cur.fxPickup || {};
 
     openModal(`
       <div class="card-header">
         <div>
-          <span class="badge badge-accent">🚐 機場接送（本機儲存）</span>
-          <h3 class="card-title" style="margin-top:6px;">✏️ 編輯往返機場接送</h3>
+          <span class="badge badge-accent">🚐 機場接送＆外幣提領（本機儲存）</span>
+          <h3 class="card-title" style="margin-top:6px;">✏️ 編輯機場接送與外幣提領</h3>
           <p class="card-subtitle">儲存後會自動同步顯示在「航班頁」與 Day 1／最後一天行程</p>
         </div>
         <button type="button" class="btn btn-secondary btn-sm" id="closeTransferModalBtn">關閉</button>
@@ -1335,12 +1356,21 @@
           <input type="text" id="trInCode" class="input-field" value="${esc(ib.code || '')}" placeholder="回程預約單號" autocomplete="off" />
         </div>
         <input type="text" id="trInRoute" class="input-field" value="${esc(ib.route || '')}" placeholder="回程路線（如 桃園機場 → 住家）" />
+        <div class="section-label" style="margin:4px 0 -4px;">💵 機場通關前領外幣（選填）</div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <input type="text" id="trFxAmount" class="input-field" value="${esc(fx.amount || '')}" placeholder="幣別金額（如 NZD 300）" />
+          <input type="text" id="trFxCode" class="input-field" value="${esc(fx.code || '')}" placeholder="銷帳／預約編號" autocomplete="off" />
+        </div>
+        <div style="display:grid; grid-template-columns:1.3fr 0.7fr; gap:8px;">
+          <input type="text" id="trFxLocation" class="input-field" value="${esc(fx.location || '')}" placeholder="提領櫃檯（如 一航 3F 出境大廳）" />
+          <input type="tel" id="trFxPhone" class="input-field" value="${esc(fx.phoneDisplay || fx.phone || '')}" placeholder="櫃檯電話" />
+        </div>
         <div>
           <label class="section-label" style="display:block; margin:0 0 4px;">📝 重要提醒</label>
           <textarea id="trNote" class="input-field" rows="3" style="min-height:72px; resize:vertical;" placeholder="例如：現場須出示信用卡與身分證件、領完行李再通知駕駛進場…">${esc(cur.note || '')}</textarea>
         </div>
         <div style="display:flex; gap:8px; margin-top:2px;">
-          <button type="button" class="btn btn-primary" id="saveTransferBtn" style="flex:1;">💾 儲存機場接送</button>
+          <button type="button" class="btn btn-primary" id="saveTransferBtn" style="flex:1;">💾 儲存設定</button>
           ${state.airportTransfer ? `<button type="button" class="btn btn-secondary" id="clearTransferBtn">🗑️ 清除</button>` : ''}
         </div>
       </div>
@@ -1354,8 +1384,12 @@
     document.getElementById('closeTransferModalBtn')?.addEventListener('click', closeModal);
     document.getElementById('saveTransferBtn')?.addEventListener('click', () => {
       const phoneRaw = (document.getElementById('trPhone')?.value || '').trim();
+      const fxPhoneRaw = (document.getElementById('trFxPhone')?.value || '').trim();
       const outDt = (document.getElementById('trOutDateTime')?.value || '').trim();
       const inDt = (document.getElementById('trInDateTime')?.value || '').trim();
+      const fxAmount = (document.getElementById('trFxAmount')?.value || '').trim();
+      const fxCode = (document.getElementById('trFxCode')?.value || '').trim();
+      const fxLocation = (document.getElementById('trFxLocation')?.value || '').trim();
       const payload = {
         provider: (document.getElementById('trProvider')?.value || '').trim(),
         phone: phoneRaw.replace(/[^+\d]/g, ''),
@@ -1373,13 +1407,21 @@
           code: (document.getElementById('trInCode')?.value || '').trim(),
           route: (document.getElementById('trInRoute')?.value || '').trim()
         },
+        fxPickup: (fxAmount || fxCode || fxLocation) ? {
+          time: '通關前',
+          amount: fxAmount,
+          code: fxCode,
+          location: fxLocation,
+          phone: fxPhoneRaw.replace(/[^+\d]/g, ''),
+          phoneDisplay: fxPhoneRaw
+        } : null,
         note: (document.getElementById('trNote')?.value || '').trim()
       };
       state.airportTransfer = payload;
       saveJSON(STORAGE_KEYS.airportTransfer, payload);
       closeModal();
       renderCurrentTab();
-      showToast('✅ 機場接送資訊已儲存並同步至行程！');
+      showToast('✅ 機場接送與外幣提領資訊已儲存！');
     });
 
     document.getElementById('clearTransferBtn')?.addEventListener('click', () => {
@@ -1664,6 +1706,20 @@
                   ${ib.route ? `<div style="font-size:13px; color:var(--text-secondary); margin-top:4px;">${esc(ib.route)}</div>` : ''}
                 </div>
               ` : ''}
+              ${(() => {
+                const fx = tr.fxPickup;
+                if (!fx || !(fx.amount || fx.code || fx.location)) return '';
+                return `
+                  <div class="flight-leg">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                      <span style="font-size:12.5px; font-weight:800; color:var(--warm);">💵 機場領外幣（通關前）· ${esc(fx.amount || '')}</span>
+                      ${fx.code ? `<button type="button" class="chip-btn code-chip" data-copy="${esc(fx.code)}" style="padding:2px 8px; font-size:11.5px;">📋 #${esc(fx.code)}</button>` : ''}
+                    </div>
+                    ${fx.location ? `<div style="font-size:13px; color:var(--text-secondary); margin-top:4px;">${esc(fx.location)}（帶護照／身分證）</div>` : ''}
+                    ${fx.phone ? `<div class="action-chips" style="margin-top:6px;"><a class="chip-btn" href="tel:${esc(fx.phone)}">📞 外幣櫃檯 ${esc(fx.phoneDisplay || fx.phone)}</a></div>` : ''}
+                  </div>
+                `;
+              })()}
               ${tr.note ? `<div class="alert-box alert-info" style="margin:8px 0 0;">${esc(tr.note)}</div>` : ''}
               ${tr.phone ? `
                 <div class="action-chips" style="margin-top:8px;">
@@ -2430,6 +2486,7 @@
       const mergedNote = [byId.p8 && byId.p8.text, byId.p9 && byId.p9.text].filter(Boolean).join('；');
       preConfirmItems.push({ id: 'p8', text: mergedNote });
     }
+    preConfirmItems.push({ id: 'pk_fx', text: '桃園機場通關前領取預約外幣現鈔（帶本人護照／身分證，先領再過安檢！）' });
     preConfirmItems.push({ id: 'pk_map', text: '下載南島離線地圖（Google Maps / Maps.me）' });
 
     return {
