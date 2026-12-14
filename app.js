@@ -26,7 +26,8 @@
     historyLog: 'nz2026_history_guide_log_v1',
     orderCarts: 'nz2026_order_carts_v1',
     customSouvenirs: 'nz2026_custom_souvenirs_v1',
-    stayOverrides: 'nz2026_stay_overrides_v1'
+    stayOverrides: 'nz2026_stay_overrides_v1',
+    airportTransfer: 'nz2026_airport_transfer_v1'
   };
 
   const state = {
@@ -45,6 +46,7 @@
     dayNotes: loadJSON(STORAGE_KEYS.dayNotes, {}),
     lockboxNotes: loadJSON(STORAGE_KEYS.lockboxNotes, {}),
     stayOverrides: loadJSON(STORAGE_KEYS.stayOverrides, {}),
+    airportTransfer: loadJSON(STORAGE_KEYS.airportTransfer, null),
     quickMemo: loadJSON(STORAGE_KEYS.quickMemo, {
       plate: '',
       fuelType: '91 無鉛汽油（取車確認）',
@@ -770,7 +772,7 @@
     showToast('已鎖定並清除本機自動登入');
   }
 
-  const APP_VERSION = 'v21';
+  const APP_VERSION = 'v22';
 
   function registerServiceWorker() {
     const badgeText = document.getElementById('offlineText');
@@ -1002,7 +1004,7 @@
 
         <div class="section-label">當日已訂行程與重點</div>
         <div class="timeline-list">
-          ${d.booked.map((b) => {
+          ${getEffectiveDayBooked(d, trip.days.length).map((b) => {
             const menuKey = findBookedMenuKey(b.title);
             const effCode = getEffectiveBookedCode(b);
             return `
@@ -1222,6 +1224,50 @@
     return bookedItem.code || '';
   }
 
+  function getEffectiveAirportTransfer() {
+    if (state.airportTransfer && typeof state.airportTransfer === 'object') {
+      return state.airportTransfer;
+    }
+    if (state.trip && state.trip.airportTransfer && typeof state.trip.airportTransfer === 'object') {
+      return state.trip.airportTransfer;
+    }
+    return null;
+  }
+
+  function getEffectiveDayBooked(day, totalDays) {
+    const base = Array.isArray(day?.booked) ? day.booked.slice() : [];
+    const tr = getEffectiveAirportTransfer();
+    if (!tr) return base;
+    const cleanPhone = String(tr.phone || '').replace(/[^+\d]/g, '');
+    if (day.day === 1 && tr.outbound && (tr.outbound.code || tr.outbound.dateTime)) {
+      const hasAlready = base.some((b) => String(b.title || '').includes('機場接送') || (tr.outbound.code && b.code === tr.outbound.code));
+      if (!hasAlready) {
+        const detailParts = [tr.provider, tr.vehicle, tr.outbound.route].filter(Boolean);
+        base.unshift({
+          time: tr.outbound.shortTime || '送機',
+          title: '🚐 去程機場接送出發',
+          detail: detailParts.join(' · ') || '預約專車前往機場',
+          code: tr.outbound.code || '',
+          phone: cleanPhone || ''
+        });
+      }
+    }
+    if (day.day === totalDays && tr.inbound && (tr.inbound.code || tr.inbound.dateTime)) {
+      const hasAlready = base.some((b) => String(b.title || '').includes('機場接機') || (tr.inbound.code && b.code === tr.inbound.code));
+      if (!hasAlready) {
+        const detailParts = [tr.inbound.dateTime, tr.provider, tr.vehicle, tr.inbound.route].filter(Boolean);
+        base.push({
+          time: tr.inbound.shortTime || '接機',
+          title: '🚐 回程機場接機返家',
+          detail: detailParts.join(' · ') || '預約專車接機返家',
+          code: tr.inbound.code || '',
+          phone: cleanPhone || ''
+        });
+      }
+    }
+    return base;
+  }
+
   function getTripForEncryption() {
     const cloned = JSON.parse(JSON.stringify(state.trip || {}));
     if (Array.isArray(cloned.stays)) {
@@ -1236,7 +1282,113 @@
         });
       });
     }
+    const effTransfer = getEffectiveAirportTransfer();
+    if (effTransfer) cloned.airportTransfer = effTransfer;
     return cloned;
+  }
+
+  function openEditAirportTransferModal() {
+    const cur = getEffectiveAirportTransfer() || {
+      provider: '',
+      phone: '',
+      vehicle: '',
+      outbound: { dateTime: '', shortTime: '', code: '', route: '' },
+      inbound: { dateTime: '', shortTime: '', code: '', route: '' },
+      note: ''
+    };
+    const ob = cur.outbound || {};
+    const ib = cur.inbound || {};
+
+    openModal(`
+      <div class="card-header">
+        <div>
+          <span class="badge badge-accent">🚐 機場接送（本機儲存）</span>
+          <h3 class="card-title" style="margin-top:6px;">✏️ 編輯往返機場接送</h3>
+          <p class="card-subtitle">儲存後會自動同步顯示在「航班頁」與 Day 1／最後一天行程</p>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" id="closeTransferModalBtn">關閉</button>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:10px; margin-top:10px;">
+        <div style="display:grid; grid-template-columns:1.2fr 0.8fr; gap:8px;">
+          <div>
+            <label class="section-label" style="display:block; margin:0 0 4px;">🏢 服務廠商 / 權益</label>
+            <input type="text" id="trProvider" class="input-field" value="${esc(cur.provider || '')}" placeholder="例如：機場專車廠商／卡友權益" />
+          </div>
+          <div>
+            <label class="section-label" style="display:block; margin:0 0 4px;">📞 客服電話</label>
+            <input type="tel" id="trPhone" class="input-field" value="${esc(cur.phoneDisplay || cur.phone || '')}" placeholder="02-xxxx-xxxx" />
+          </div>
+        </div>
+        <div>
+          <label class="section-label" style="display:block; margin:0 0 4px;">🚙 車型與行李配置</label>
+          <input type="text" id="trVehicle" class="input-field" value="${esc(cur.vehicle || '')}" placeholder="例如：七人座（2 人 · 2 大行李）" />
+        </div>
+        <div class="section-label" style="margin:2px 0 -4px;">🛫 去程送機</div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <input type="text" id="trOutDateTime" class="input-field" value="${esc(ob.dateTime || '')}" placeholder="時間（如 MM/DD HH:MM）" />
+          <input type="text" id="trOutCode" class="input-field" value="${esc(ob.code || '')}" placeholder="去程預約單號" autocomplete="off" />
+        </div>
+        <input type="text" id="trOutRoute" class="input-field" value="${esc(ob.route || '')}" placeholder="去程路線（如 住家 → 桃園機場）" />
+        <div class="section-label" style="margin:2px 0 -4px;">🛬 回程接機</div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <input type="text" id="trInDateTime" class="input-field" value="${esc(ib.dateTime || '')}" placeholder="時間（如 MM/DD HH:MM）" />
+          <input type="text" id="trInCode" class="input-field" value="${esc(ib.code || '')}" placeholder="回程預約單號" autocomplete="off" />
+        </div>
+        <input type="text" id="trInRoute" class="input-field" value="${esc(ib.route || '')}" placeholder="回程路線（如 桃園機場 → 住家）" />
+        <div>
+          <label class="section-label" style="display:block; margin:0 0 4px;">📝 重要提醒</label>
+          <textarea id="trNote" class="input-field" rows="3" style="min-height:72px; resize:vertical;" placeholder="例如：現場須出示信用卡與身分證件、領完行李再通知駕駛進場…">${esc(cur.note || '')}</textarea>
+        </div>
+        <div style="display:flex; gap:8px; margin-top:2px;">
+          <button type="button" class="btn btn-primary" id="saveTransferBtn" style="flex:1;">💾 儲存機場接送</button>
+          ${state.airportTransfer ? `<button type="button" class="btn btn-secondary" id="clearTransferBtn">🗑️ 清除</button>` : ''}
+        </div>
+      </div>
+    `);
+
+    const extractShortTime = (str, fallback) => {
+      const m = String(str || '').match(/(\d{1,2}:\d{2})/);
+      return m ? m[1] : fallback;
+    };
+
+    document.getElementById('closeTransferModalBtn')?.addEventListener('click', closeModal);
+    document.getElementById('saveTransferBtn')?.addEventListener('click', () => {
+      const phoneRaw = (document.getElementById('trPhone')?.value || '').trim();
+      const outDt = (document.getElementById('trOutDateTime')?.value || '').trim();
+      const inDt = (document.getElementById('trInDateTime')?.value || '').trim();
+      const payload = {
+        provider: (document.getElementById('trProvider')?.value || '').trim(),
+        phone: phoneRaw.replace(/[^+\d]/g, ''),
+        phoneDisplay: phoneRaw,
+        vehicle: (document.getElementById('trVehicle')?.value || '').trim(),
+        outbound: {
+          dateTime: outDt,
+          shortTime: extractShortTime(outDt, '送機'),
+          code: (document.getElementById('trOutCode')?.value || '').trim(),
+          route: (document.getElementById('trOutRoute')?.value || '').trim()
+        },
+        inbound: {
+          dateTime: inDt,
+          shortTime: extractShortTime(inDt, '接機'),
+          code: (document.getElementById('trInCode')?.value || '').trim(),
+          route: (document.getElementById('trInRoute')?.value || '').trim()
+        },
+        note: (document.getElementById('trNote')?.value || '').trim()
+      };
+      state.airportTransfer = payload;
+      saveJSON(STORAGE_KEYS.airportTransfer, payload);
+      closeModal();
+      renderCurrentTab();
+      showToast('✅ 機場接送資訊已儲存並同步至行程！');
+    });
+
+    document.getElementById('clearTransferBtn')?.addEventListener('click', () => {
+      state.airportTransfer = null;
+      localStorage.removeItem(STORAGE_KEYS.airportTransfer);
+      closeModal();
+      renderCurrentTab();
+      showToast('已清除本機機場接送資料');
+    });
   }
 
   function openEditStayModal(rawStay) {
@@ -1466,6 +1618,61 @@
             </div>
           `).join('')}
         </article>
+        ${(() => {
+          const tr = getEffectiveAirportTransfer();
+          if (!tr) {
+            return `
+              <article class="card">
+                <div class="card-header">
+                  <div>
+                    <span class="badge badge-muted">本機離線儲存</span>
+                    <h3 class="card-title" style="margin-top:6px;">🚐 往返機場接送</h3>
+                    <p class="card-subtitle">尚未填入預約單號與接送時間</p>
+                  </div>
+                  <button type="button" class="btn btn-primary btn-sm" id="editAirportTransferBtn">✏️ 填入預約</button>
+                </div>
+              </article>
+            `;
+          }
+          const ob = tr.outbound || {};
+          const ib = tr.inbound || {};
+          return `
+            <article class="card">
+              <div class="card-header">
+                <div>
+                  <span class="badge badge-ok">已預約 · 往返專車</span>
+                  <h3 class="card-title" style="margin-top:6px;">🚐 ${esc(tr.provider || '機場接送')}</h3>
+                  ${tr.vehicle ? `<p class="card-subtitle">${esc(tr.vehicle)}</p>` : ''}
+                </div>
+                <button type="button" class="chip-btn" id="editAirportTransferBtn">✏️ 編輯</button>
+              </div>
+              ${(ob.dateTime || ob.code) ? `
+                <div class="flight-leg">
+                  <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                    <span style="font-size:12.5px; font-weight:800; color:var(--accent);">🛫 去程送機 · ${esc(ob.dateTime || '')}</span>
+                    ${ob.code ? `<button type="button" class="chip-btn code-chip" data-copy="${esc(ob.code)}" style="padding:2px 8px; font-size:11.5px;">📋 #${esc(ob.code)}</button>` : ''}
+                  </div>
+                  ${ob.route ? `<div style="font-size:13px; color:var(--text-secondary); margin-top:4px;">${esc(ob.route)}</div>` : ''}
+                </div>
+              ` : ''}
+              ${(ib.dateTime || ib.code) ? `
+                <div class="flight-leg">
+                  <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                    <span style="font-size:12.5px; font-weight:800; color:var(--accent);">🛬 回程接機 · ${esc(ib.dateTime || '')}</span>
+                    ${ib.code ? `<button type="button" class="chip-btn code-chip" data-copy="${esc(ib.code)}" style="padding:2px 8px; font-size:11.5px;">📋 #${esc(ib.code)}</button>` : ''}
+                  </div>
+                  ${ib.route ? `<div style="font-size:13px; color:var(--text-secondary); margin-top:4px;">${esc(ib.route)}</div>` : ''}
+                </div>
+              ` : ''}
+              ${tr.note ? `<div class="alert-box alert-info" style="margin:8px 0 0;">${esc(tr.note)}</div>` : ''}
+              ${tr.phone ? `
+                <div class="action-chips" style="margin-top:8px;">
+                  <a class="chip-btn" href="tel:${esc(tr.phone)}">📞 客服 ${esc(tr.phoneDisplay || tr.phone)}</a>
+                </div>
+              ` : ''}
+            </article>
+          `;
+        })()}
       `;
     } else if (state.bookingSubtab === 'emergency') {
       bodyHtml = `
@@ -1524,6 +1731,8 @@
         if (stay) openEditStayModal(stay);
       });
     });
+
+    document.getElementById('editAirportTransferBtn')?.addEventListener('click', openEditAirportTransferModal);
 
     bindCopyButtons(root);
   }
@@ -3260,6 +3469,7 @@
           dayNotes: state.dayNotes,
           lockboxNotes: state.lockboxNotes,
           stayOverrides: state.stayOverrides,
+          airportTransfer: state.airportTransfer,
           quickMemo: state.quickMemo,
           fxRate: state.fx.rate,
           fxMeta: state.fx.meta,
@@ -3309,6 +3519,10 @@
         if (d.stayOverrides && typeof d.stayOverrides === 'object') {
           state.stayOverrides = d.stayOverrides;
           saveJSON(STORAGE_KEYS.stayOverrides, state.stayOverrides);
+        }
+        if (d.airportTransfer && typeof d.airportTransfer === 'object') {
+          state.airportTransfer = d.airportTransfer;
+          saveJSON(STORAGE_KEYS.airportTransfer, state.airportTransfer);
         }
         if (d.quickMemo && typeof d.quickMemo === 'object') {
           state.quickMemo = { ...state.quickMemo, ...d.quickMemo };
