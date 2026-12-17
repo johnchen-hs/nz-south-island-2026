@@ -797,7 +797,7 @@
     showToast('已鎖定並清除本機自動登入');
   }
 
-  const APP_VERSION = 'v24';
+  const APP_VERSION = 'v25';
 
   function registerServiceWorker() {
     const badgeText = document.getElementById('offlineText');
@@ -2483,6 +2483,33 @@
     }
   ];
 
+  const CLOTHING_PACKING_GUIDE = [
+    {
+      tag: '🧥 外層外套（最重要！）',
+      text: '防風防水衝鋒衣 × 1（連帽，擋雨＋海風＋峽灣水霧）＋ 輕羽絨外套 × 1（冷時套裡面）。'
+    },
+    {
+      tag: '👕 中層＆內層上衣（每人 · 5–6 天份）',
+      text: '薄長袖／衛衣／刷毛 × 2–3（早晚單穿或內搭，車上留 1 件防曬擋冷氣）；短袖 × 4–5（其中 2 件排汗衫給健行日，其餘開車／市區穿一般純棉即可）。'
+    },
+    {
+      tag: '👖 下身褲裝＆晚餐穿搭',
+      text: '長褲 × 2–3（含 1 條好走健行褲）＋ 短褲 × 1–2（皇后鎮／瓦納卡白天熱時穿）。晚餐帶 1 套 Smart Casual（襯衫／針織衫／洋裝，乾淨俐落即可，免西裝領帶）。'
+    },
+    {
+      tag: '🧦 貼身、鞋子＆配件',
+      text: '內衣褲／襪子 × 6 天份（含 1–2 雙厚運動襪／羊毛襪）＋ 睡衣 × 1；防水健行鞋／止滑鞋 × 1（直接穿腳上搭機，出發前刷乾淨鞋底過海關）＋ 拖鞋／涼鞋 × 1；墨鏡、遮陽帽（防風繩佳）、毛帽、薄手套、頸圍／圍巾。'
+    },
+    {
+      tag: '🥶 4 個最需要全副武裝的時段',
+      text: '① 奧馬魯企鵝看台（夜風濕冷約 8°C，羽絨＋防水衝鋒衣＋毛帽＋手套）｜② 庫克山健行＆塔斯曼冰川船（三層穿齊，搭船戴毛帽手套）｜③ 米佛峽灣遊船（瀑布水霧必穿防水連帽外套，手機注意防水）｜④ 蒸汽船回程＆跨年夜湖畔（夜間約 10°C，帶羽絨或防風外套）。'
+    },
+    {
+      tag: '🧺 洗衣＆選配提醒',
+      text: '沿途多間連住住宿皆有洗衣機，衣服帶 5–6 天份中途洗 1–2 次最省空間。若有泡湯／下湖玩水再帶泳衣 × 1；另有手機防水袋或雨傘可選配。'
+    }
+  ];
+
   function buildMergedPretripChecklist(rawPretrip) {
     const byId = {};
     ((rawPretrip && rawPretrip.groups) || []).forEach((g) => {
@@ -2520,6 +2547,7 @@
       title: '行前、檢疫與打包總清單',
       subtitle: '依「出發前辦妥 → 入境檢疫 → 隨身包 → 3C 車用 → 託運衣物 → 洗漱舒緩」整理，零重複可逐項打勾',
       luggageGuide: LUGGAGE_STRATEGY_GUIDE,
+      clothingGuide: CLOTHING_PACKING_GUIDE,
       groups: [
         {
           name: '1️⃣ 出發前辦妥＆行前確認',
@@ -2553,11 +2581,15 @@
           ]
         },
         {
-          name: '5️⃣ 託運衣物、防曬與戶外裝備',
+          name: '5️⃣ 託運衣物、防曬與戶外裝備（每人 5–6 天份）',
           items: [
             { id: 'pk_clo_7', text: '行李箱配置：2×29 吋箱（去程裝 6–7 分滿、三邊總和 ≤ 158 cm）＋ 折疊備用大軟袋 1 個（回程裝伴手禮）' },
-            { id: 'pk_clo_2', text: '衣物（5–6 天份輪洗）：短袖上衣（必帶，白天太陽下穿）、薄長褲與換洗衣物' },
-            { id: 'g4', text: '防風保暖與防曬：防風保暖外套（看企鵝海風、冰川船、峽灣甲板必備）、墨鏡、高係數防曬乳、遮陽帽' },
+            { id: 'g4', text: '外層外套（必帶）：防風防水連帽衝鋒衣 ×1 ＋ 輕羽絨外套 ×1（擋雨、海風、冰川船與峽灣水霧）' },
+            { id: 'pk_clo_2', text: '上衣：薄長袖／衛衣／刷毛 ×2–3、短袖 ×4–5（其中 2 件排汗衫給健行日，其餘一般短袖即可）' },
+            { id: 'pk_clo_8', text: '褲裝＆晚餐穿搭：長褲 ×2–3（含 1 健行褲）、短褲 ×1–2、Smart Casual 1 套（餐廳晚餐用）' },
+            { id: 'pk_clo_9', text: '貼身＆鞋襪：內衣褲／襪子 ×6 天份（含 1–2 雙厚襪／羊毛襪）、睡衣 ×1、防水健行鞋 ×1、拖鞋／涼鞋 ×1' },
+            { id: 'pk_clo_10', text: '保暖＆防曬配件：墨鏡、遮陽帽（防風繩佳）、高係數防曬乳、毛帽、薄手套、頸圍／圍巾' },
+            { id: 'pk_clo_11', text: '選配：泳衣 ×1（泡湯／下湖用）、手機防水袋或雨傘（峽灣甲板＆雨天用）' },
             { id: 'pk_clo_1', text: '水壺／保溫瓶（必帶！紐西蘭自來水可生飲，搭船可裝熱水）' },
             { id: 'pk_clo_6', text: '收納與洗衣：旅行毛巾、衣架（Airbnb 晾衣用）、裝髒衣塑膠袋、小真空壓縮袋' }
           ]
@@ -2794,6 +2826,26 @@
           </summary>
           <div style="margin-top:10px; display:flex; flex-direction:column; gap:8px;">
             ${list.luggageGuide.map((g) => `
+              <div style="padding:10px 12px; border-radius:11px; background:var(--surface-subtle); font-size:13px; line-height:1.55;">
+                <div style="font-weight:700; color:var(--accent); margin-bottom:3px;">${esc(g.tag)}</div>
+                <div style="color:var(--text-secondary);">${esc(g.text)}</div>
+              </div>
+            `).join('')}
+          </div>
+        </details>
+      ` : ''}
+
+      ${Array.isArray(list.clothingGuide) && list.clothingGuide.length ? `
+        <details class="card" style="cursor:pointer;">
+          <summary style="font-weight:700; font-size:14.5px; list-style:none; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <div>
+              <div>🧥 盛夏洋蔥式穿衣指南（每人 · 5–6 天份）</div>
+              <div style="font-size:12px; font-weight:500; color:var(--text-muted); margin-top:2px;">衝鋒衣＋輕羽絨＋長袖 2–3＋短袖 4–5＋4 大全副武裝時段</div>
+            </div>
+            <span style="font-size:12px; color:var(--accent); flex-shrink:0;">展開 ▾</span>
+          </summary>
+          <div style="margin-top:10px; display:flex; flex-direction:column; gap:8px;">
+            ${list.clothingGuide.map((g) => `
               <div style="padding:10px 12px; border-radius:11px; background:var(--surface-subtle); font-size:13px; line-height:1.55;">
                 <div style="font-weight:700; color:var(--accent); margin-bottom:3px;">${esc(g.tag)}</div>
                 <div style="color:var(--text-secondary);">${esc(g.text)}</div>
