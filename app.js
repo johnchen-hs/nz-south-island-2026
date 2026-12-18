@@ -797,7 +797,7 @@
     showToast('已鎖定並清除本機自動登入');
   }
 
-  const APP_VERSION = 'v25';
+  const APP_VERSION = 'v26';
 
   function registerServiceWorker() {
     const badgeText = document.getElementById('offlineText');
@@ -1818,10 +1818,94 @@
     bindCopyButtons(root);
   }
 
+  const GROCERY_PLAN_STOPS = [
+    {
+      num: '1️⃣',
+      day: 2,
+      timeLabel: '下午',
+      badge: '輕補',
+      tone: 'normal',
+      store: 'Church Corner 亞超（三商／Japan Mart）／Pak\'nSave Moorhouse',
+      items: '整趟車上大桶飲用水、零食；Day 3–4 早餐（優格／牛奶／水果）。想吃的微波白飯、泡麵、小瓶醬油／胡椒鹽落地第一晚在這買齊！'
+    },
+    {
+      num: '2️⃣',
+      day: 4,
+      timeLabel: '傍晚',
+      badge: '中補',
+      tone: 'normal',
+      store: 'Four Square Twizel（開至 20:30）或 Mackenzie（開至 21:00）',
+      items: '庫克山村物資少，務必買齊 Day 5 早餐（3 分鐘免開火）、胡克谷步道行動糧、Day 5 晚餐自炊食材（湯麵／牛排／青菜）、Day 6 早餐。'
+    },
+    {
+      num: '3️⃣',
+      day: 6,
+      timeLabel: '下午（進市區前！）',
+      badge: '🔥 最重要大補',
+      tone: 'urgent',
+      store: 'Pak\'nSave Queenstown（Frankton）',
+      items: '⚠️ 隔天聖誕節全天強制公休、平安夜人潮多且可能提早打烊！加上 17:00 有已訂晚餐，務必 13:00–14:30 先買完（預留 1 小時）。買齊聖誕節整天三餐（麵包／蛋／咖啡、午餐簡餐或烤雞、晚餐牛排＋配菜＋黑皮諾紅酒＋小罐油鹽）。'
+    },
+    {
+      num: '4️⃣',
+      day: 9,
+      timeLabel: '下午',
+      badge: '輕補',
+      tone: 'normal',
+      store: 'FreshChoice Te Anau',
+      items: 'Day 10 米佛峽灣（沿途無訊號、無商店）車上＆船上水、零食、水果、免加熱早餐。⚠️ 純房飯店通常無微波爐／廚房，勿買需加熱生鮮。'
+    },
+    {
+      num: '5️⃣',
+      day: 11,
+      dayAlt: 13,
+      timeLabel: '下午',
+      badge: '輕補',
+      tone: 'normal',
+      store: 'New World Wanaka',
+      items: '瓦納卡段早餐＆水果、跨年等煙火用的紅酒／零食宵夜、隔天長途開車（5.5 小時）提神飲料與點心。'
+    },
+    {
+      num: '🎁',
+      day: 15,
+      timeLabel: '上午（還車前）',
+      badge: '伴手禮',
+      tone: 'gift',
+      store: 'Pak\'nSave Moorhouse',
+      items: '趁提早還車前順路一次採買超市巧克力、餅乾等伴手禮載回飯店。'
+    }
+  ];
+
+  const MEAL_PLAN_BY_DAY = [
+    { day: 1, place: '機上', b: '出發前自理', l: '機場／機上', d: '轉機貴賓室／機上' },
+    { day: 2, place: '基督城', b: '機上', l: '取車後簡餐', d: 'Riverside Market 或 Dux Central（免訂）' },
+    { day: 3, place: '奧馬魯', b: '市區 Cafe 或超市', l: '沿途或 The Galley Cafe', d: '⚠️ Scott\'s Brewing Co.（免訂，Cucina 週一公休；須在 20:30 企鵝報到前吃完）' },
+    { day: 4, place: 'Twizel', b: '奧馬魯 Cafe 或超市', l: '普卡基湖 Mt Cook Alpine Salmon 鮭魚', d: '預計外帶 Jasmine Thai（或小木屋自炊）' },
+    { day: 5, place: 'Twizel', tone: 'warn', b: '🍳 超市輕食（07:30 出門）', l: '隱士飯店 Sir Edmund Hillary Cafe（接 13:15 船）', d: '🍳 建議小木屋自炊（熱湯麵／煎牛排）' },
+    { day: 6, place: '皇后鎮', tone: 'warn', b: '🍳 超市輕食', l: 'Cromwell 櫻桃＆簡餐／Frankton 順便吃', d: '✅ 17:00 Blue Kanu（已訂）' },
+    { day: 7, place: '皇后鎮 🎄', tone: 'urgent', b: '🍳 住宿自炊（店家多休）', l: '🍳 住宿自炊（⚠️ 超市＆餐廳 85% 公休）', d: '🍳 住宿聖誕牛排大餐' },
+    { day: 8, place: '皇后鎮', b: '輕食或略過（留胃）', l: '✅ 11:30 箭鎮 Aosta（已訂，早午餐）', d: '✅ 19:00 TSS 蒸汽船＋BBQ（已訂）' },
+    { day: 9, place: '蒂阿瑙', b: '預計 09:00 Fergburger＋肉派', l: '同早午餐／沿途點心', d: '✅ 17:00 The Redcliff（已訂）' },
+    { day: 10, place: '蒂阿瑙', b: '外帶 Miles Better Pies 肉派', l: '車上／船上吃肉派＆零食（13:05 開船）', d: '預計 Ditto 亞洲刈包／飯碗（免訂）' },
+    { day: 11, place: '瓦納卡', b: 'Sandfly Cafe 或超市', l: '沿途 Cardrona Hotel 或瓦納卡輕食', d: '✅ 19:00 Paloma Taqueria（已訂）' },
+    { day: 12, place: '瓦納卡', b: 'Scroggin / Federal Diner', l: 'Big Fig（慢煮選盤）或輕食', d: '✅ 18:00 Treehouse Wānaka（已訂）' },
+    { day: 13, place: '瓦納卡 🎆', b: 'Scroggin / Federal Diner', l: 'Big Fig 或輕食', d: '✅ 18:00 Francesca Wānaka（已訂；宵夜超市買）' },
+    { day: 14, place: '基督城', b: '🍳 超市輕食', l: 'Tekapo 湖畔（Kohan ⚠️ 先查元旦開沒／Greedy Cow／TLV）', d: '速食／超市烤雞／Riverside Market' },
+    { day: 15, place: '基督城', b: 'Unknown Chapter / C1', l: 'Riverside Market 或 Little High', d: '✅ 19:00 King of Snake（已訂，假日免加價）' },
+    { day: 16, place: '返程', b: '飯店／Cafe', l: '機場貴賓室／機上', d: '轉機貴賓室／機上' }
+  ];
+
   /* ---------- TAB 3: FOOD ---------- */
   function renderFood(root) {
     const trip = state.trip;
     const regions = ['全部', '已訂位 ✅', '米其林/必比登 ⭐', '基督城', '奧馬魯', '特威澤爾/庫克山', '皇后鎮/箭鎮', '蒂阿瑙', '瓦納卡', '蒂卡波湖'];
+
+    const dayLabel = (dayNum) => {
+      const found = (trip.days || []).find((d) => Number(d.day) === Number(dayNum));
+      if (!found || !found.date) return `Day ${dayNum}`;
+      const md = String(found.date).slice(5).replace('-', '/');
+      return found.weekday ? `${md} (${found.weekday})` : md;
+    };
 
     const filtered = trip.restaurants.filter((r) => {
       if (state.foodFilter === '全部') return true;
@@ -1874,6 +1958,61 @@
           </div>
         </section>
       ` : ''}
+
+      <details class="card" style="cursor:pointer;">
+        <summary style="font-weight:700; font-size:15px; list-style:none; display:flex; justify-content:space-between; align-items:center;">
+          <span>🛒 5 次超市補貨計畫（含微波白飯提醒）</span>
+          <span style="font-size:12px; color:var(--accent);">展開 ▾</span>
+        </summary>
+        <div style="margin-top:12px; display:flex; flex-direction:column; gap:8px;">
+          ${GROCERY_PLAN_STOPS.map((s) => {
+            const when = s.dayAlt ? `${dayLabel(s.day)} 或 ${dayLabel(s.dayAlt)}` : `${dayLabel(s.day)} ${s.timeLabel}`;
+            const bg = s.tone === 'urgent' ? 'rgba(220,38,38,0.10)' : s.tone === 'gift' ? 'rgba(22,163,74,0.09)' : 'var(--surface-subtle)';
+            const border = s.tone === 'urgent' ? '1px solid rgba(220,38,38,0.35)' : '1px solid var(--border)';
+            const badgeBg = s.tone === 'urgent' ? '#dc2626' : s.tone === 'gift' ? '#16a34a' : 'var(--accent)';
+            return `
+              <div style="padding:10px 12px; border-radius:12px; background:${bg}; border:${border}; font-size:13.5px; line-height:1.5;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px; flex-wrap:wrap;">
+                  <strong>${esc(s.num)} ${esc(when)}</strong>
+                  <span style="font-size:11px; font-weight:700; color:#fff; background:${badgeBg}; padding:2px 8px; border-radius:999px;">${esc(s.badge)}</span>
+                </div>
+                <div style="font-weight:600; color:var(--accent); margin-bottom:3px;">📍 ${esc(s.store)}</div>
+                <div>${esc(s.items)}</div>
+              </div>
+            `;
+          }).join('')}
+          <div style="padding:10px 12px; border-radius:12px; background:rgba(202,138,4,0.10); border:1px solid rgba(202,138,4,0.30); font-size:12.5px; line-height:1.5;">
+            <strong>🍚 微波白飯提醒：</strong>商業密封未拆封、常溫純白飯（無肉／蛋／醬料）且有英文標示者原則上可帶，但所有食物皆須誠實申報（未申報罰 NZD 400）。建議直接於第一晚 <strong>Church Corner 亞超</strong>或各大超市買 90 秒常溫微波白飯（約 NZD 2–3.5／盒），省重量免排隊！
+          </div>
+        </div>
+      </details>
+
+      <details class="card" style="cursor:pointer;">
+        <summary style="font-weight:700; font-size:15px; list-style:none; display:flex; justify-content:space-between; align-items:center;">
+          <span>📅 16 天三餐總覽（早／午／晚）</span>
+          <span style="font-size:12px; color:var(--accent);">展開 ▾</span>
+        </summary>
+        <div style="margin-top:10px; font-size:12.5px; color:var(--text-muted); margin-bottom:8px;">
+          ✅ 已訂好 8 餐 ｜ 真正必開火僅聖誕節整天（3 餐）＋建議自炊庫克山日晚餐
+        </div>
+        <div style="display:flex; flex-direction:column; gap:7px;">
+          ${MEAL_PLAN_BY_DAY.map((m) => {
+            const bg = m.tone === 'urgent' ? 'rgba(220,38,38,0.10)' : m.tone === 'warn' ? 'rgba(202,138,4,0.10)' : 'var(--surface-subtle)';
+            const border = m.tone === 'urgent' ? '1px solid rgba(220,38,38,0.35)' : '1px solid var(--border)';
+            return `
+              <div style="padding:9px 11px; border-radius:11px; background:${bg}; border:${border}; font-size:13px; line-height:1.45;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+                  <strong>${esc(dayLabel(m.day))}</strong>
+                  <span style="font-size:12px; color:var(--text-muted); font-weight:600;">${esc(m.place)}</span>
+                </div>
+                <div><span style="color:var(--text-muted); font-weight:600;">早：</span>${esc(m.b)}</div>
+                <div><span style="color:var(--text-muted); font-weight:600;">午：</span>${esc(m.l)}</div>
+                <div><span style="color:var(--text-muted); font-weight:600;">晚：</span>${esc(m.d)}</div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </details>
 
       <details class="card" style="cursor:pointer;">
         <summary style="font-weight:700; font-size:15px; list-style:none; display:flex; justify-content:space-between; align-items:center;">
