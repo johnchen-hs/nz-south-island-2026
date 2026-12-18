@@ -713,6 +713,12 @@
       if (day.day === 2) {
         day.driveTime = '約 15 分';
         day.distance = '7 km';
+        ensureAlert(
+          day,
+          'Horse and Jockey Bar',
+          'info',
+          '入住＆停車提醒：先至大門地址（與 Horse and Jockey Bar 共用大門）辦 Check-in，拿房卡後再開至 4 Brake St 免費室內停車場入口刷房卡進入（先到先停，停滿改停 Brake St 路邊）；須出示護照＋實體信用卡（不收 Debit Card）做 NZD 200 預授權押金。'
+        );
       } else if (day.day === 4) {
         day.distance = '145 km（直達）';
         ensureAlert(
@@ -749,6 +755,11 @@
     });
 
     if (Array.isArray(tripData.stays) && tripData.stays.length) {
+      const firstStay = tripData.stays[0];
+      if (firstStay && !String(firstStay.note || '').includes('4 Brake St')) {
+        firstStay.checkin = '14:00–20:00（先至 8 Yaldhurst Rd，與 Horse and Jockey Bar 共用大門辦入住）';
+        firstStay.note = '櫃檯 08:00–20:00（逾時請先致電）。先至 8 Yaldhurst Rd 與 Horse and Jockey Bar 共用大門辦入住，拿房卡後再開至 4 Brake St 免費室內停車場入口刷房卡進入（先到先停，停滿改停 Brake St 路邊）；須出示護照＋實體信用卡（不收 Debit Card）做 NZD 200 預授權押金（房費已付清，無須重複刷卡）。';
+      }
       const lastStay = tripData.stays[tripData.stays.length - 1];
       if (lastStay && String(lastStay.checkin || '').includes('16:00')) {
         lastStay.room = String(lastStay.room || '').replace('已申請 2 張單人床', '飯店已確認 2 張單人床');
@@ -797,7 +808,7 @@
     showToast('已鎖定並清除本機自動登入');
   }
 
-  const APP_VERSION = 'v26';
+  const APP_VERSION = 'v27';
 
   function registerServiceWorker() {
     const badgeText = document.getElementById('offlineText');
