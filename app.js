@@ -72,7 +72,16 @@
     weatherCache: loadJSON(STORAGE_KEYS.weatherCache, {}),
     weatherLoading: false,
     geminiKey: localStorage.getItem(STORAGE_KEYS.geminiKey) || '',
-    geminiModel: localStorage.getItem(STORAGE_KEYS.geminiModel) || 'gemini-4-hydrogen',
+    geminiModel: (() => {
+      const saved = localStorage.getItem(STORAGE_KEYS.geminiModel);
+      if (!saved) return 'gemini-helium';
+      if (saved === 'gemini-4-hydrogen' && !localStorage.getItem('nz2026_helium_migrated_v1')) {
+        localStorage.setItem(STORAGE_KEYS.geminiModel, 'gemini-helium');
+        localStorage.setItem('nz2026_helium_migrated_v1', '1');
+        return 'gemini-helium';
+      }
+      return saved;
+    })(),
     menu: {
       mode: 'translate',
       holiday15: false,
@@ -808,7 +817,7 @@
     showToast('已鎖定並清除本機自動登入');
   }
 
-  const APP_VERSION = 'v27';
+  const APP_VERSION = 'v28';
 
   function registerServiceWorker() {
     const badgeText = document.getElementById('offlineText');
@@ -3470,7 +3479,7 @@
           </div>
         </div>
         <div class="alert-box alert-info" style="margin-bottom:10px; font-size:12.5px;">
-          💡 請到 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="font-weight:700; text-decoration:underline;">Google AI Studio</a> 選<strong>「未綁定計費（Free tier）」的免費專案</strong>建立 Key，即可 0 元使用 <code>gemini-4-hydrogen</code>（若不填 Key 也能使用免 Key 模式跳轉 Gemini App）。
+          💡 請到 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="font-weight:700; text-decoration:underline;">Google AI Studio</a> 選<strong>「未綁定計費（Free tier）」的免費專案</strong>建立 Key，即可 0 元使用 <code>gemini-helium</code>（若不填 Key 也能使用免 Key 模式跳轉 Gemini App）。
         </div>
         <div style="display:flex; flex-direction:column; gap:10px;">
           <div>
@@ -3480,7 +3489,8 @@
           <div>
             <label class="section-label" style="display:block; margin:0 0 4px;">主用模型（塞車時會自動切換備援模型）</label>
             <select id="geminiModelSelect" class="select-field">
-              <option value="gemini-4-hydrogen" ${state.geminiModel === 'gemini-4-hydrogen' ? 'selected' : ''}>gemini-4-hydrogen（推薦首選 · 塞車自動備援）</option>
+              <option value="gemini-helium" ${state.geminiModel === 'gemini-helium' ? 'selected' : ''}>gemini-helium（🆕 最新推薦首選 · 更快更省 Token）</option>
+              <option value="gemini-4-hydrogen" ${state.geminiModel === 'gemini-4-hydrogen' ? 'selected' : ''}>gemini-4-hydrogen（前代主力 · 塞車自動備援）</option>
               <option value="gemini-3.8-flash" ${state.geminiModel === 'gemini-3.8-flash' ? 'selected' : ''}>gemini-3.8-flash（高速穩定主力）</option>
               <option value="gemini-3.5-flash-lite" ${state.geminiModel === 'gemini-3.5-flash-lite' ? 'selected' : ''}>gemini-3.5-flash-lite（極速輕量 · 最不易塞車）</option>
               <option value="gemini-3.6-flash" ${state.geminiModel === 'gemini-3.6-flash' ? 'selected' : ''}>gemini-3.6-flash（穩定備援）</option>
@@ -3685,7 +3695,7 @@
     });
     document.getElementById('saveGeminiKeyBtn')?.addEventListener('click', () => {
       const key = (document.getElementById('geminiKeyInput')?.value || '').trim();
-      const model = document.getElementById('geminiModelSelect')?.value || 'gemini-4-hydrogen';
+      const model = document.getElementById('geminiModelSelect')?.value || 'gemini-helium';
       state.geminiKey = key;
       state.geminiModel = model;
       localStorage.setItem(STORAGE_KEYS.geminiKey, key);
@@ -4020,6 +4030,7 @@ ${modeInstruction}${noteLine}
   }
 
   const GEMINI_FALLBACK_CHAIN = [
+    'gemini-helium',
     'gemini-4-hydrogen',
     'gemini-3.8-flash',
     'gemini-3.5-flash-lite',
@@ -4038,8 +4049,8 @@ ${modeInstruction}${noteLine}
     };
 
     const genCfg = {};
-    // Gemini 4 models (e.g. gemini-4-hydrogen) default to HIGH thinking; use LOW for fast replies
-    if (model.startsWith('gemini-4')) {
+    // Gemini Helium & Gemini 4 models default to HIGH thinking; use LOW for fast, cost-efficient replies
+    if (model === 'gemini-helium' || model.startsWith('gemini-4')) {
       genCfg.thinkingConfig = { thinkingLevel: 'LOW' };
     }
     if (expectJson) {
